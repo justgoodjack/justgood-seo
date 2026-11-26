@@ -7,7 +7,7 @@ import { groupSimilar, type Strictness } from "@/lib/similarity";
 import { MIN_PRIORITY } from "@/lib/priority";
 
 export interface TopicRow { id: string; phrase: string; cluster: string | null; intent: string | null; priority: number; status: string; scheduled_date: string | null }
-export interface ArticleRow { id: string; title: string; status: string; publish_date: string | null; wp_link: string | null }
+export interface ArticleRow { id: string; title: string; status: string; publish_date: string | null; wp_link: string | null; category_name?: string | null }
 
 async function call(siteId: string, action: string, body: unknown) {
   const res = await fetch(`/api/sites/${siteId}/${action}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -182,19 +182,20 @@ export function ArticlesList({ siteId, rows }: { siteId: string; rows: ArticleRo
         {msg && <span className="muted" style={{ marginLeft: "auto" }}>{msg}</span>}
       </div>
       <div className="tablewrap"><table>
-        <thead><tr><th style={{ width: 40 }}><input type="checkbox" className="chk" checked={all} onChange={toggleAll} aria-label="Select all" /></th><th>Title</th><th>Status</th><th>Date</th><th>Live</th><th></th></tr></thead>
+        <thead><tr><th style={{ width: 40 }}><input type="checkbox" className="chk" checked={all} onChange={toggleAll} aria-label="Select all" /></th><th>Title</th><th>Status</th><th>Category</th><th>Date</th><th>Live</th><th></th></tr></thead>
         <tbody>
           {rows.map((x) => (
             <tr key={x.id}>
               <td><input type="checkbox" className="chk" checked={sel.has(x.id)} onChange={() => toggle(x.id)} aria-label={`Select ${x.title}`} /></td>
               <td><Link href={`/sites/${siteId}/articles/${x.id}`}>{x.title || "(queued refresh)"}</Link></td>
               <td><Badge status={x.status} /></td>
+              <td className="muted" style={{ whiteSpace: "nowrap" }}>{x.category_name ? x.category_name.split(" > ").pop() : "-"}</td>
               <td style={{ whiteSpace: "nowrap" }}>{fmtDate(x.publish_date)}</td>
               <td style={{ whiteSpace: "nowrap" }}>{x.wp_link ? <a href={x.wp_link} target="_blank" rel="noreferrer">View ↗</a> : <span className="muted">-</span>}</td>
               <td className="num"><button className="sm danger" disabled={busy} onClick={() => del([x.id], `Delete "${x.title || "this article"}" from this tool? ${x.status === "published" ? liveNote : ""}`)}>Delete</button></td>
             </tr>
           ))}
-          {rows.length === 0 && <tr><td colSpan={6} className="empty">No articles yet. Open Setup below and write your first drafts.</td></tr>}
+          {rows.length === 0 && <tr><td colSpan={7} className="empty">No articles yet. Open Setup below and write your first drafts.</td></tr>}
         </tbody>
       </table></div>
     </div>

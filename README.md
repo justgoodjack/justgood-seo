@@ -3,7 +3,7 @@
 Multi-site WordPress SEO and GEO automation on Supabase + Vercel Hobby + free API tiers.
 
 ## Setup
-1. Supabase: run `supabase/migrations/0001_init.sql` in the SQL editor.
+1. Supabase: run every file in `supabase/migrations` in the SQL editor, in order (0001, 0002, 0003...). Newer files add features and are safe to run once.
 2. Copy `.env.example` to `.env.local` and fill it in (`openssl rand -base64 32` for ENCRYPTION_KEY).
 3. `npm install && npm run dev`, sign in with DASHBOARD_PASSWORD, add a blog.
 4. On the blog page run the pipeline buttons in order: test WP, index posts, mine keywords, build calendar, generate drafts.

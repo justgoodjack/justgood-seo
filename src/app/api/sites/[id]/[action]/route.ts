@@ -3,7 +3,9 @@ import { db, must } from "@/lib/db";
 import { WP } from "@/lib/wordpress";
 import { buildCalendar, fillGaps, mineKeywords, rebalanceCalendar } from "@/lib/keywords";
 import { syncExistingPosts } from "@/lib/linker";
-import { deleteArticle, runGeneration, runPublishing } from "@/lib/pipeline";
+import { deleteArticle, runGeneration, runPublishing, saveCategory } from "@/lib/pipeline";
+import { loadCategories, suggestCategory } from "@/lib/categories";
+import { strip } from "@/lib/wordpress";
 import { syncGsc } from "@/lib/gsc";
 import { findOutreach, runGeoChecks, seedGeoPrompts } from "@/lib/geo";
 import { encrypt } from "@/lib/crypto";
@@ -24,6 +26,23 @@ export async function POST(req: NextRequest, { params }: Ctx) {
         const me = await wp.whoami();
         const cats = await wp.categories();
         return NextResponse.json({ ok: true, user: me.name, canPublish: me.canPublish, canUnfilteredHtml: me.canUnfiltered, categories: cats });
+      }
+      case "categories": {
+        const cats = await loadCategories(site, { fresh: !!body.fresh });
+        return NextResponse.json({ categories: cats.map((c) => ({ id: c.id, name: c.name, path: c.path, parent: c.parent, count: c.count, uncategorized: c.slug === "uncategorized" })) });
+      }
+      case "assign-categories": {
+        // Drafts that have no category yet. Needs migration 0003; the query fails clearly if it has not been run.
+        const { data, error } = await db().from("articles").select("id,title,meta_desc,html_body,keyword_id").eq("site_id", id).in("status", ["pending_review", "approved"]).is("category_id", null).limit(12);
+        if (error) throw new Error(/category/i.test(error.message) ? "Categories need a one-time database update. Run supabase/migrations/0003_article_category.sql in the Supabase SQL Editor, then try again." : error.message);
+        const kws = new Map(((await db().from("keywords").select("id,phrase,cluster").eq("site_id", id)).data ?? []).map((k: { id: string; phrase: string; cluster: string | null }) => [k.id, k]));
+        let assigned = 0, undecided = 0;
+        for (const a of (data ?? []) as { id: string; title: string; meta_desc: string; html_body: string; keyword_id: string | null }[]) {
+          const k = a.keyword_id ? kws.get(a.keyword_id) : undefined;
+          const cat = await suggestCategory(site, { title: a.title, keyword: k?.phrase, cluster: k?.cluster, metaDesc: a.meta_desc, opening: strip(a.html_body) });
+          if (cat && (await saveCategory(a.id, cat.id, cat.name))) assigned++; else undecided++;
+        }
+        return NextResponse.json({ assigned, undecided, checked: (data ?? []).length });
       }
       case "test-post": return NextResponse.json({ ok: true, ...(await new WP(site).testDraft()) });
       case "sync-posts": return NextResponse.json(await syncExistingPosts(site, 40));

@@ -4,6 +4,7 @@ import { findStockPhoto, generateImage } from "./media";
 import { faqJsonLd, withSchema, writeArticle } from "./writer";
 import { indexPost, relatedLinks } from "./linker";
 import { strip, WP } from "./wordpress";
+import { loadCategories, suggestCategory } from "./categories";
 import { generate } from "./gemini";
 import type { Article, Keyword, Site } from "./types";
 
@@ -80,6 +81,12 @@ export async function fillInlineImages(site: Site, html: string, title: string, 
   return out.replace(re, "");
 }
 
+/** Remember an article's category. Never throws: the column may not exist until migration 0003 is run. */
+export async function saveCategory(articleId: string, id: number | null, name: string | null): Promise<boolean> {
+  const { error } = await db().from("articles").update({ category_id: id, category_name: name }).eq("id", articleId);
+  return !error;
+}
+
 /** Draft one new article for a scheduled keyword (+ featured image uploaded to WP media). */
 export async function generateForKeyword(site: Site, kw: Keyword): Promise<string> {
   const links = await relatedLinks(site.id, kw.phrase, 5).catch(() => []);
@@ -109,6 +116,9 @@ export async function generateForKeyword(site: Site, kw: Keyword): Promise<strin
     }).select("id").single(),
   ) as { id: string };
   await db().from("keywords").update({ status: "drafted" }).eq("id", kw.id);
+  // Choose the category now so the draft arrives ready, and a human only has to correct it if it is wrong.
+  const cat = await suggestCategory(site, { title: draft.title, keyword: kw.phrase, cluster: kw.cluster, metaDesc: draft.metaDesc, opening: strip(draft.html) }).catch(() => null);
+  if (cat) await saveCategory(row.id, cat.id, cat.name);
   return row.id;
 }
 
@@ -142,6 +152,18 @@ export async function generateRefresh(site: Site, art: Article): Promise<void> {
 /** Push one approved article to WordPress and index it for internal linking. */
 export async function publishArticle(site: Site, art: Article): Promise<{ id: number; link: string; dropped: string[] }> {
   const wp = new WP(site);
+  // The category matters: on blogs that only show posts inside their categories, the wrong one hides the post.
+  // Updating a live post leaves its categories alone unless one was explicitly chosen.
+  let categoryId: number | null = art.category_id ?? null;
+  if (!categoryId && !art.wp_post_id) {
+    const cat = await suggestCategory(site, { title: art.title, metaDesc: art.meta_desc, opening: strip(art.html_body) }).catch(() => null);
+    if (cat) { categoryId = cat.id; await saveCategory(art.id, cat.id, cat.name); }
+    else categoryId = site.default_category_id;
+    if (!categoryId) {
+      const cats = await loadCategories(site).catch(() => []);
+      if (cats.some((c) => c.slug !== "uncategorized")) throw new Error("No category chosen. This blog's posts need a category to show up. Pick one on the article, or set a fallback category in Settings.");
+    }
+  }
   const res = await wp.publish({
     postId: art.wp_post_id,
     title: art.title,
@@ -150,7 +172,7 @@ export async function publishArticle(site: Site, art: Article): Promise<{ id: nu
     excerpt: art.meta_desc,
     mediaId: art.featured_media_id,
     mediaUrl: art.featured_img_url,
-    categoryId: site.default_category_id,
+    categoryId,
   });
   must(
     await db().from("articles").update({ status: "published", wp_post_id: res.id, wp_link: res.link, published_at: new Date().toISOString(), notes: res.dropped.length ? `Published, but WordPress crashed while saving it, so we left out: ${res.dropped.join("; ")}. A WordPress plugin is rejecting that part.` : null }).eq("id", art.id).select("id"),

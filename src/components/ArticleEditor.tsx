@@ -31,6 +31,15 @@ export function ArticleEditor({ a, siteId, queueHref, listHref, nextHref, queueC
   const [liveLink, setLiveLink] = useState("");
   const [busy, setBusy] = useState(false);
   const [adv, setAdv] = useState(false);
+  type CatOpt = { id: number; name: string; path: string; uncategorized: boolean };
+  const [cats, setCats] = useState<CatOpt[] | null>(null);
+  const [cat, setCat] = useState<number | null>(a.category_id ?? null);
+  const [suggesting, setSuggesting] = useState(false);
+  const [catNote, setCatNote] = useState("");
+  useEffect(() => {
+    fetch(`/api/sites/${siteId}/categories`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
+      .then((r) => r.json()).then((j) => setCats(j.categories ?? [])).catch(() => setCats([]));
+  }, [siteId]);
   const body = useRef<HTMLDivElement>(null);
   const savedRange = useRef<Range | null>(null);
   const [dlg, setDlg] = useState<null | { mode: "replace"; index: number } | { mode: "insert" }>(null);
@@ -41,8 +50,8 @@ export function ArticleEditor({ a, siteId, queueHref, listHref, nextHref, queueC
   }, [html]);
   const router = useRouter();
   // What was last saved, so we can warn before leaving with unsaved changes.
-  const saved = useRef({ t: a.title, slug: a.slug, meta: a.meta_desc, html: a.html_body, date: a.publish_date ?? "" });
-  const dirty = t !== saved.current.t || slug !== saved.current.slug || meta !== saved.current.meta || html !== saved.current.html || date !== saved.current.date;
+  const saved = useRef({ t: a.title, slug: a.slug, meta: a.meta_desc, html: a.html_body, date: a.publish_date ?? "", cat: a.category_id ?? null });
+  const dirty = t !== saved.current.t || slug !== saved.current.slug || meta !== saved.current.meta || html !== saved.current.html || date !== saved.current.date || cat !== saved.current.cat;
   useEffect(() => {
     if (!dirty) return;
     const unload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
@@ -99,11 +108,23 @@ export function ArticleEditor({ a, siteId, queueHref, listHref, nextHref, queueC
 
   async function patch(extra: Record<string, unknown> = {}) {
     setBusy(true);
-    const res = await fetch(`/api/articles/${a.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: t, slug, meta_desc: meta, html_body: html, publish_date: date || null, ...extra }) });
-    if (res.ok) saved.current = { t, slug, meta, html, date };
+    const res = await fetch(`/api/articles/${a.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: t, slug, meta_desc: meta, html_body: html, publish_date: date || null, ...(cat !== saved.current.cat ? { category_id: cat, category_name: cats?.find((c) => c.id === cat)?.path ?? null } : {}), ...extra }) });
+    if (res.ok) saved.current = { t, slug, meta, html, date, cat };
+    else { const j = await res.json().catch(() => ({})); setMsg(j.error ?? "Couldn't save. Try again."); setBusy(false); return false; }
     setMsg(res.ok ? "Saved" : "Couldn't save. Try again.");
     setBusy(false); router.refresh();
     return res.ok;
+  }
+  async function suggest() {
+    setSuggesting(true); setCatNote("");
+    try {
+      const res = await fetch(`/api/articles/${a.id}/category`, { method: "POST" });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error ?? "Failed");
+      if (j.category) { setCat(j.category.id); setCatNote(`Suggested: ${j.category.name}. ${j.category.reason}`); }
+      else setCatNote("The AI couldn't decide. Please choose one yourself.");
+    } catch (e) { setCatNote("Couldn't get a suggestion: " + (e as Error).message); }
+    setSuggesting(false);
   }
   async function remove() {
     const live = a.status === "published" && !!a.wp_post_id;
@@ -112,7 +133,7 @@ export function ArticleEditor({ a, siteId, queueHref, listHref, nextHref, queueC
     if (live) wp = window.confirm("This post is live on your blog.\n\nOK = also move it to the WordPress trash (it disappears from your site)\nCancel = leave it live on your blog");
     setBusy(true);
     const res = await fetch(`/api/articles/${a.id}${wp ? "?wp=1" : ""}`, { method: "DELETE" });
-    if (res.ok) { saved.current = { t, slug, meta, html, date }; go(queueCount > 0 ? queueHref : listHref, `Deleted "${short(t)}".`); return; }
+    if (res.ok) { saved.current = { t, slug, meta, html, date, cat }; go(queueCount > 0 ? queueHref : listHref, `Deleted "${short(t)}".`); return; }
     const j = await res.json().catch(() => ({}));
     setMsg("Couldn't delete: " + (j.error ?? res.status));
     setBusy(false);
@@ -168,6 +189,19 @@ export function ArticleEditor({ a, siteId, queueHref, listHref, nextHref, queueC
           <div><label>Goes live on</label><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
           <div><label>Web address ending</label><input value={slug} onChange={(e) => setSlug(e.target.value)} /></div>
         </div>
+        <label>Category</label>
+        <div className="row" style={{ flexWrap: "nowrap" }}>
+          <select value={cat ?? ""} onChange={(e) => { setCat(e.target.value ? Number(e.target.value) : null); setCatNote(""); }} aria-label="Category" disabled={cats === null}>
+            <option value="">{cats === null ? "Loading categories..." : cats.length ? "Choose a category..." : "No categories found"}</option>
+            {cat && cats && !cats.some((c) => c.id === cat) && <option value={cat}>{a.category_name ?? `Category ${cat}`}</option>}
+            {(cats ?? []).filter((c) => !c.uncategorized).map((c) => <option key={c.id} value={c.id}>{c.path}</option>)}
+            {(cats ?? []).filter((c) => c.uncategorized).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+          <button className="sm" disabled={suggesting} onClick={() => suggest()} style={{ whiteSpace: "nowrap" }}>{suggesting ? "Thinking" : "Suggest with AI"}</button>
+        </div>
+        {catNote && <p className="muted" style={{ margin: "6px 0 0" }}>{catNote}</p>}
+        {cats && cats.some((c) => !c.uncategorized) && !cat && !isLive && <p className="result err" style={{ marginTop: 10 }}>No category chosen. If this blog only shows posts inside its categories, this one won't appear. Pick one, or press Suggest with AI. If you leave it empty, the AI picks one when it publishes.</p>}
+        {isLive && <p className="muted" style={{ margin: "6px 0 0" }}>This post is live. It keeps its current WordPress category unless you choose a different one here and press Update live post.</p>}
         <label>Google snippet <span style={{ color: meta.length > 160 ? "var(--bad)" : "var(--ink-3)", textTransform: "none", letterSpacing: 0, fontWeight: 500 }}>({meta.length}/155 characters)</span></label>
         <input value={meta} onChange={(e) => setMeta(e.target.value)} />
         <div className="email" style={{ marginTop: 12, background: "#fff", color: "#17202c" }}>

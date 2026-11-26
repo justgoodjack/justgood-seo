@@ -31,6 +31,7 @@ export default async function Articles({ params, searchParams }: { params: Promi
         </div>
         <div className="row">
           <ActionButton url={`/api/sites/${id}/generate`} body={{ count: 3 }} label="Write 3 drafts" mark />
+          <ActionButton url={`/api/sites/${id}/assign-categories`} label="Pick categories for drafts" />
           <ActionButton url={`/api/sites/${id}/publish-due`} label="Publish due now" confirm="Publish all approved articles dated today or earlier?" />
         </div>
       </div>
@@ -47,7 +48,7 @@ export default async function Articles({ params, searchParams }: { params: Promi
           </Link>
         ))}
       </div>
-      <ArticlesList siteId={id} rows={shown.map((x) => ({ id: x.id, title: x.title, status: x.status, publish_date: x.publish_date, wp_link: x.wp_link }))} />
+      <ArticlesList siteId={id} rows={shown.map((x) => ({ id: x.id, title: x.title, status: x.status, publish_date: x.publish_date, wp_link: x.wp_link, category_name: x.category_name ?? null }))} />
     </>
   );
 }

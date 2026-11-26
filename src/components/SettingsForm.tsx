@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Site } from "@/lib/types";
 
@@ -7,7 +7,13 @@ const lines = (s: string) => s.split(/[\n,]/).map((x) => x.trim()).filter(Boolea
 
 export function SettingsForm({ site }: { site: Site }) {
   const [msg, setMsg] = useState("");
+  const [defCat, setDefCat] = useState(String(site.default_category_id ?? ""));
+  const [cats, setCats] = useState<{ id: number; path: string; uncategorized: boolean }[] | null>(null);
   const router = useRouter();
+  useEffect(() => {
+    fetch(`/api/sites/${site.id}/categories`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
+      .then((r) => r.json()).then((j) => setCats(j.categories ?? [])).catch(() => setCats([]));
+  }, [site.id]);
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -16,7 +22,7 @@ export function SettingsForm({ site }: { site: Site }) {
       niche: f.get("niche"), voice_prompt: f.get("voice_prompt"), image_style: f.get("image_style"),
       publish_mode: f.get("publish_mode"), cadence_per_month: Number(f.get("cadence_per_month")),
       seo_plugin: f.get("seo_plugin"), gsc_property: String(f.get("gsc_property") || "") || null,
-      default_category_id: f.get("default_category_id") ? Number(f.get("default_category_id")) : null,
+      default_category_id: defCat ? Number(defCat) : null,
       seed_topics: lines(String(f.get("seed_topics"))), example_urls: lines(String(f.get("example_urls"))),
     };
     if (f.get("wp_app_pass")) body.wp_app_pass = f.get("wp_app_pass");
@@ -41,7 +47,15 @@ export function SettingsForm({ site }: { site: Site }) {
           <select name="seo_plugin" defaultValue={site.seo_plugin}>
             <option value="none">None / not sure</option><option value="yoast">Yoast</option><option value="rankmath">Rank Math</option>
           </select></div>
-        <div><label>Default WP category ID (optional)</label><input name="default_category_id" defaultValue={site.default_category_id ?? ""} /></div>
+        <div>
+          <label>Backup category</label>
+          <select value={defCat} onChange={(e) => setDefCat(e.target.value)} aria-label="Backup category">
+            <option value="">None (the AI chooses each time)</option>
+            {defCat && cats && !cats.some((c) => String(c.id) === defCat) && <option value={defCat}>Category {defCat}</option>}
+            {(cats ?? []).map((c) => <option key={c.id} value={c.id}>{c.path}</option>)}
+          </select>
+          <p className="muted" style={{ margin: "6px 0 0" }}>Every article gets its own category automatically. This is only the backup if the AI can't decide.</p>
+        </div>
         <div><label>Search Console property</label><input name="gsc_property" placeholder="sc-domain:example.com" defaultValue={site.gsc_property ?? ""} /></div>
         <div><label>New WP Application Password (leave blank to keep)</label><input name="wp_app_pass" type="password" autoComplete="off" /></div>
       </div>

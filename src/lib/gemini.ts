@@ -1,6 +1,6 @@
 import { env, sleep } from "./config";
 
-const BASE = "https://generativelanguage.googleapis.com/v1beta";
+const BASE = process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta"; // override only used by tests
 
 export interface GenResult {
   text: string;

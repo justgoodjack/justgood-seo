@@ -49,6 +49,27 @@ export class WP {
     return { id: u.id, name: u.name, canPublish: !!u.capabilities?.publish_posts, canUnfiltered: !!u.capabilities?.unfiltered_html };
   }
 
+  /** Every category on the site, with its description and parent (WordPress pages these at 100). */
+  async listCategories() {
+    const out: { id: number; name: string; slug: string; parent: number; description: string; count: number }[] = [];
+    for (let page = 1; page <= 10; page++) {
+      const res = await this.req("/wp/v2/categories", {}, `?per_page=100&page=${page}&_fields=id,name,slug,parent,description,count`);
+      if (res.status === 400) break;
+      const rows = await this.json<{ id: number; name: string; slug: string; parent: number; description: string; count: number }[]>(res);
+      out.push(...rows.map((r) => ({ ...r, name: strip(r.name), description: strip(r.description ?? "") })));
+      if (rows.length < 100) break;
+    }
+    return out;
+  }
+
+  /** A few recent post titles in one category, so the AI can see what actually belongs there. */
+  async sampleTitles(categoryId: number, n = 3): Promise<string[]> {
+    try {
+      const rows = await this.json<{ title: { rendered: string } }[]>(await this.req("/wp/v2/posts", {}, `?categories=${categoryId}&per_page=${n}&status=publish&_fields=title`));
+      return rows.map((r) => strip(r.title.rendered));
+    } catch { return []; }
+  }
+
   async categories() {
     return this.json<{ id: number; name: string }[]>(await this.req("/wp/v2/categories", {}, "?per_page=100&_fields=id,name"));
   }

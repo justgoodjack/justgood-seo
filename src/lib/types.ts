@@ -45,6 +45,8 @@ export interface Article {
   wp_link: string | null;
   status: "queued" | "pending_review" | "approved" | "published" | "rejected" | "failed";
   publish_date: string | null;
+  category_id?: number | null;
+  category_name?: string | null;
   sources: { uri: string; title: string }[];
   notes: string | null;
   created_at: string;

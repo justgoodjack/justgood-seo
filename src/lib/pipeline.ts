@@ -6,6 +6,7 @@ import { indexPost, relatedLinks } from "./linker";
 import { strip, WP } from "./wordpress";
 import { loadCategories, suggestCategory } from "./categories";
 import { enforceSeo } from "./seoFix";
+import { fitSeoTitle } from "./titles";
 import { generate } from "./gemini";
 import type { Article, Keyword, Site } from "./types";
 
@@ -59,7 +60,7 @@ export async function attachImage(site: Site, title: string, imagePrompt: string
     const queries = manual ? [stockQuery!] : [...(await stockQueries(site, stockQuery ?? title, context)), site.niche];
     const stock = await findStockPhoto(queries, exclude);
     if (stock) {
-      const up = await wp.uploadMedia(stock.bytes, `${slug}.jpg`, "image/jpeg", `${title} (${stock.credit})`);
+      const up = await wp.uploadMedia(stock.bytes, `${slug}.jpg`, "image/jpeg", title);
       return { ...up, source: "stock", stockId: stock.stockId };
     }
   } catch { /* no image */ }
@@ -90,7 +91,7 @@ export async function saveCategory(articleId: string, id: number | null, name: s
 
 /** Draft one new article for a scheduled keyword (+ featured image uploaded to WP media). */
 export async function generateForKeyword(site: Site, kw: Keyword): Promise<string> {
-  const links = await relatedLinks(site.id, kw.phrase, 5).catch(() => []);
+  const links = await relatedLinks(site.id, kw.phrase, 3, null, { min: site.min_link_similarity ?? 0.6, excludes: site.link_excludes }).catch(() => []);
   const draft = await writeArticle(site, kw.phrase, links);
 
   draft.html = await fillInlineImages(site, draft.html, draft.title, draft.slug || slugify(kw.phrase));
@@ -121,6 +122,7 @@ export async function generateForKeyword(site: Site, kw: Keyword): Promise<strin
   // Choose the category now so the draft arrives ready, and a human only has to correct it if it is wrong.
   const cat = await suggestCategory(site, { title: draft.title, keyword: kw.phrase, cluster: kw.cluster, metaDesc: draft.metaDesc, opening: strip(draft.html) }).catch(() => null);
   if (cat) await saveCategory(row.id, cat.id, cat.name);
+  await db().from("articles").update({ seo_title: draft.seoTitle }).eq("id", row.id); // column exists after migration 0004; ignore if not
   return row.id;
 }
 
@@ -129,7 +131,7 @@ export async function generateRefresh(site: Site, art: Article): Promise<void> {
   if (!art.wp_post_id) throw new Error("Refresh article has no wp_post_id");
   const wp = new WP(site);
   const cur = await wp.getPostRaw(art.wp_post_id);
-  const links = await relatedLinks(site.id, cur.title.raw, 5, art.wp_post_id).catch(() => []);
+  const links = await relatedLinks(site.id, cur.title.raw, 3, art.wp_post_id, { min: site.min_link_similarity ?? 0.6, excludes: site.link_excludes }).catch(() => []);
   const draft = await writeArticle(
     site,
     cur.title.raw,
@@ -152,6 +154,11 @@ export async function generateRefresh(site: Site, art: Article): Promise<void> {
 }
 
 /** Push one approved article to WordPress and index it for internal linking. */
+/** Remember how the SEO fields went at publish. Never throws: the column may not exist until migration 0004 is run. */
+async function saveSeoStatus(id: string, status: "saved" | "failed" | "unknown") {
+  await db().from("articles").update({ seo_meta_status: status }).eq("id", id);
+}
+
 export async function publishArticle(site: Site, art: Article): Promise<{ id: number; link: string; dropped: string[]; seoSaved: boolean | null }> {
   const wp = new WP(site);
   // The focus keyword is the topic this article was written for. Refreshes keep whatever the post already has.
@@ -179,9 +186,11 @@ export async function publishArticle(site: Site, art: Article): Promise<{ id: nu
     mediaUrl: art.featured_img_url,
     categoryId,
     focusKeyword,
+    seoTitle: art.seo_title || fitSeoTitle(art.title, site.title_suffix ?? ""),
   });
+  await saveSeoStatus(art.id, res.seoSaved === true ? "saved" : res.seoSaved === false ? "failed" : "unknown");
   must(
-    await db().from("articles").update({ status: "published", wp_post_id: res.id, wp_link: res.link, published_at: new Date().toISOString(), notes: [res.dropped.length ? `Published, but WordPress crashed while saving it, so we left out: ${res.dropped.join("; ")}. A WordPress plugin is rejecting that part.` : "", res.seoSaved === false ? "WordPress did not store the SEO fields (focus keyword and description), so the SEO plugin will show the keyword as not set. Fix it once in Settings, SEO connection." : ""].filter(Boolean).join(" ") || null }).eq("id", art.id).select("id"),
+    await db().from("articles").update({ status: "published", wp_post_id: res.id, wp_link: res.link, published_at: new Date().toISOString(), notes: [res.dropped.length ? `Published, but WordPress crashed while saving it, so we left out: ${res.dropped.join("; ")}. A WordPress plugin is rejecting that part.` : "", res.seoSaved === false ? "WordPress did not store the SEO fields (title, description and focus keyword), so the SEO plugin will show the keyword as not set. Fix it once in Settings, SEO connection." : ""].filter(Boolean).join(" ") || null }).eq("id", art.id).select("id"),
   );
   if (art.keyword_id) await db().from("keywords").update({ status: "published" }).eq("id", art.keyword_id);
   await indexPost(site.id, { id: res.id, link: res.link, title: art.title, summary: art.meta_desc }).catch(() => undefined);

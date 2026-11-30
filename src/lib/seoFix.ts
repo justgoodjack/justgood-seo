@@ -52,7 +52,7 @@ export function enforceSeo(d: Fixable, keyword: string): Fixable {
     n++;
     const m = tag.match(/\balt=(["'])([^"']*)\1/i);
     const alt = m ? m[2].trim() : "";
-    const wanted = alt && (n > 1 || hasKw(alt, kw)) ? alt : alt ? `${alt} (${kw})` : cap(kw);
+    const wanted = alt || cap(kw);
     if (m) return tag.replace(m[0], `alt="${wanted.replace(/"/g, "&quot;")}"`);
     return tag.replace(/<img\b/i, `<img alt="${wanted.replace(/"/g, "&quot;")}"`);
   });

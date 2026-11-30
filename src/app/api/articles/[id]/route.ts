@@ -13,6 +13,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   if (b.status && ["pending_review", "approved", "rejected"].includes(b.status)) patch.status = b.status;
   try {
     must(await db().from("articles").update(patch).eq("id", id).select("id"));
+    if ("seo_title" in b) await db().from("articles").update({ seo_title: b.seo_title || null }).eq("id", id); // needs migration 0004; ignored until then
     if ("category_id" in b) {
       const { error } = await db().from("articles").update({ category_id: b.category_id ?? null, category_name: b.category_name ?? null }).eq("id", id);
       if (error) throw new Error(/category/i.test(error.message) ? "Categories need a one-time database update. Run supabase/migrations/0003_article_category.sql in the Supabase SQL Editor." : error.message);

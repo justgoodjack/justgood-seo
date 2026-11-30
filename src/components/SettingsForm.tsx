@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Site } from "@/lib/types";
+import { JUSTIN_FACTS, DEFAULT_DISCLAIMERS, DISCLAIMER_PAGE } from "@/lib/persona";
 
 const lines = (s: string) => s.split(/[\n,]/).map((x) => x.trim()).filter(Boolean);
 
@@ -10,6 +11,8 @@ export function SettingsForm({ site }: { site: Site }) {
   const [defCat, setDefCat] = useState(String(site.default_category_id ?? ""));
   const [cats, setCats] = useState<{ id: number; path: string; uncategorized: boolean }[] | null>(null);
   const router = useRouter();
+  const [facts, setFacts] = useState((site.author_facts ?? []).join("\n"));
+  const dis = { ...DEFAULT_DISCLAIMERS, ...(site.disclaimers ?? {}) };
   useEffect(() => {
     fetch(`/api/sites/${site.id}/categories`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
       .then((r) => r.json()).then((j) => setCats(j.categories ?? [])).catch(() => setCats([]));
@@ -23,11 +26,15 @@ export function SettingsForm({ site }: { site: Site }) {
       publish_mode: f.get("publish_mode"), cadence_per_month: Number(f.get("cadence_per_month")),
       seo_plugin: f.get("seo_plugin"), gsc_property: String(f.get("gsc_property") || "") || null,
       default_category_id: defCat ? Number(defCat) : null,
+      title_suffix: String(f.get("title_suffix") || ""), min_link_similarity: Number(f.get("min_link_similarity")) || 0.6,
+      link_excludes: lines(String(f.get("link_excludes"))), author_facts: String(f.get("author_facts") || "").split("\n").map((x) => x.trim()).filter(Boolean),
+      disclaimers: { general: String(f.get("dis_general") || ""), money: String(f.get("dis_money") || ""), health: String(f.get("dis_health") || "") },
       seed_topics: lines(String(f.get("seed_topics"))), example_urls: lines(String(f.get("example_urls"))),
     };
     if (f.get("wp_app_pass")) body.wp_app_pass = f.get("wp_app_pass");
     const res = await fetch(`/api/sites/${site.id}/update`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    setMsg(res.ok ? "Saved" : "Error: " + (await res.text()));
+    const j = res.ok ? await res.json().catch(() => ({})) : null;
+    setMsg(res.ok ? (j?.warning ?? "Saved") : "Error: " + (await res.text()));
     router.refresh();
   }
   return (
@@ -62,6 +69,22 @@ export function SettingsForm({ site }: { site: Site }) {
       <label>Brand voice and rules</label><textarea name="voice_prompt" defaultValue={site.voice_prompt} />
       <label>Example post URLs (tone reference)</label><input name="example_urls" defaultValue={site.example_urls.join(", ")} />
       <label>Image style</label><input name="image_style" defaultValue={site.image_style} />
+      <h3 style={{ marginTop: 26 }}>Author profile</h3>
+      <p className="muted" style={{ margin: "0 0 6px" }}>These facts are the only first-person experience the writer may use. Nothing else about the author is invented. One fact per line.</p>
+      <textarea name="author_facts" rows={8} value={facts} onChange={(e) => setFacts(e.target.value)} />
+      <p className="row"><button type="button" className="sm" onClick={() => setFacts(JUSTIN_FACTS.join("\n"))}>Load the Justin Goode profile</button></p>
+      <h3 style={{ marginTop: 26 }}>Titles and links</h3>
+      <div className="grid2">
+        <div><label>Title ending (optional, counts toward Google's 60 character limit)</label><input name="title_suffix" placeholder=" - Just Good" defaultValue={site.title_suffix ?? ""} /><p className="muted" style={{ margin: "6px 0 0" }}>Leave blank to give the whole title to the headline. WordPress or Rank Math may add the site name on its own.</p></div>
+        <div><label>How related a post must be to get a link (0.5 to 0.9)</label><input name="min_link_similarity" type="number" step="0.05" min="0.4" max="0.95" defaultValue={site.min_link_similarity ?? 0.6} /><p className="muted" style={{ margin: "6px 0 0" }}>Higher means fewer, better links. No link is better than a weak one.</p></div>
+      </div>
+      <label>Never link to (words in the address or title, comma or newline)</label><textarea name="link_excludes" rows={2} defaultValue={(site.link_excludes ?? []).join(", ")} />
+      <h3 style={{ marginTop: 26 }}>Disclaimers</h3>
+      <p className="muted" style={{ margin: "0 0 6px" }}>Added to the end of articles that touch money or health. This is general wording, not legal advice. Have a lawyer in your country review it.</p>
+      <label>Money articles</label><textarea name="dis_money" rows={3} defaultValue={dis.money} />
+      <label>Health and fitness articles</label><textarea name="dis_health" rows={3} defaultValue={dis.health} />
+      <label>General note</label><textarea name="dis_general" rows={2} defaultValue={dis.general} />
+      <p className="row"><button type="button" className="sm" onClick={() => navigator.clipboard.writeText(DISCLAIMER_PAGE).then(() => setMsg("Disclaimer page text copied. Paste it into a new WordPress page called Disclaimer."))}>Copy the full disclaimer page text</button></p>
       <p className="row" style={{ marginTop: 20 }}><button className="primary">Save settings</button><span className="muted">{msg}</span></p>
     </form>
   );

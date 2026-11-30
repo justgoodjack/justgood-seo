@@ -92,11 +92,12 @@ export class WP {
   }
 
   /** The SEO plugin's own fields: description and focus keyword. WordPress ignores them unless the site has registered them for the REST API. */
-  private seoMeta(desc: string, focusKeyword?: string | null): Record<string, string> | undefined {
+  private seoMeta(desc: string, focusKeyword?: string | null, seoTitle?: string | null): Record<string, string> | undefined {
     const kw = (focusKeyword ?? "").trim();
-    if (!desc && !kw) return undefined;
-    if (this.site.seo_plugin === "yoast") return { ...(desc ? { _yoast_wpseo_metadesc: desc } : {}), ...(kw ? { _yoast_wpseo_focuskw: kw } : {}) };
-    if (this.site.seo_plugin === "rankmath") return { ...(desc ? { rank_math_description: desc } : {}), ...(kw ? { rank_math_focus_keyword: kw } : {}) };
+    const st = (seoTitle ?? "").trim();
+    if (!desc && !kw && !st) return undefined;
+    if (this.site.seo_plugin === "yoast") return { ...(st ? { _yoast_wpseo_title: st } : {}), ...(desc ? { _yoast_wpseo_metadesc: desc } : {}), ...(kw ? { _yoast_wpseo_focuskw: kw } : {}) };
+    if (this.site.seo_plugin === "rankmath") return { ...(st ? { rank_math_title: st } : {}), ...(desc ? { rank_math_description: desc } : {}), ...(kw ? { rank_math_focus_keyword: kw } : {}) };
     return undefined;
   }
 
@@ -135,10 +136,11 @@ export class WP {
     mediaUrl?: string | null;
     categoryId?: number | null;
     focusKeyword?: string | null;
+    seoTitle?: string | null;
   }): Promise<{ id: number; link: string; dropped: string[]; seoSaved: boolean | null }> {
     type Key = "meta" | "schema" | "media" | "category" | "excerpt";
     const LABEL: Record<Key, string> = { meta: "the SEO plugin description", schema: "the FAQ schema block", media: "the featured image (shown at the top of the article instead)", category: "the category", excerpt: "the excerpt" };
-    const meta = this.seoMeta(p.excerpt, p.focusKeyword);
+    const meta = this.seoMeta(p.excerpt, p.focusKeyword, p.seoTitle);
     const noSchema = p.html.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, "").trim();
     const hasSchema = noSchema !== p.html.trim();
     const cover = p.mediaUrl ? `<figure class="wp-block-image"><img src="${p.mediaUrl}" alt="${p.title.replace(/"/g, "&quot;")}" /></figure>\n` : "";

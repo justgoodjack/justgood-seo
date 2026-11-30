@@ -2,10 +2,12 @@
 // The SEO checks mirror what Rank Math scores (focus keyword placement, links, images, length);
 // the GEO checks cover what AI assistants need to quote a page (direct answers, FAQ, lists, cited facts).
 import { tokens } from "./similarity";
+import { lintHtml } from "./lint";
+import { isRawKeyword } from "./titles";
 
-export interface SeoInput { keyword: string; title: string; slug: string; metaDesc: string; html: string; domain?: string }
-export interface Check { id: string; group: "seo" | "geo"; label: string; ok: boolean; detail: string; weight: number }
-export interface SeoResult { seo: number; geo: number; total: number; checks: Check[]; words: number }
+export interface SeoInput { facts?: string[]; keyword: string; title: string; slug: string; metaDesc: string; html: string; domain?: string }
+export interface Check { id: string; group: "seo" | "geo" | "quality"; label: string; ok: boolean; detail: string; weight: number }
+export interface SeoResult { seo: number; geo: number; quality: number; total: number; checks: Check[]; words: number }
 
 const decode = (s: string) => s.replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#8217;|&rsquo;/g, "'").replace(/&quot;/g, '"').replace(/&#?\w+;/g, " ");
 export const plain = (html: string) => decode(html.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
@@ -33,7 +35,7 @@ export function checkSeo(i: SeoInput): SeoResult {
   const text = plain(i.html);
   const words = wordCount(text);
   const checks: Check[] = [];
-  const add = (id: string, group: "seo" | "geo", label: string, ok: boolean, detail: string, weight: number) => checks.push({ id, group, label, ok, detail, weight });
+  const add = (id: string, group: "seo" | "geo" | "quality", label: string, ok: boolean, detail: string, weight: number) => checks.push({ id, group, label, ok, detail, weight });
 
   const isInternal = (h: string) => (h.startsWith("/") && !h.startsWith("//")) || (!!i.domain && h.includes(i.domain.replace(/^www\./, "")));
   const internal = links.filter(isInternal).length;
@@ -61,7 +63,6 @@ export function checkSeo(i: SeoInput): SeoResult {
   add("external", "seo", "Links to outside sources", external >= 2, `${external} external link${external === 1 ? "" : "s"}. Aim for 2 or more trusted sources.`, 2);
   const withAlt = images.filter((m) => m.alt && m.alt.trim());
   add("images", "seo", "Has images with descriptions", images.length > 0 && withAlt.length === images.length, images.length ? `${withAlt.length} of ${images.length} images have a description (alt text).` : "No images in the article body.", 2);
-  add("kw-alt", "seo", "Focus keyword is in an image description", images.some((m) => m.alt && has(m.alt)), "Use the keyword in at least one image's alt text.", 2);
   const longParas = paragraphs.filter((p) => wordCount(p) > 120).length;
   add("paragraphs", "seo", "Paragraphs are short", paragraphs.length > 0 && longParas / paragraphs.length <= 0.15, `${longParas} paragraph${longParas === 1 ? " is" : "s are"} over 120 words.`, 1);
   add("subheadings", "seo", "Enough subheadings", headings.length >= 4, `${headings.length} subheadings. Break the article up with at least 4.`, 1);
@@ -82,7 +83,20 @@ export function checkSeo(i: SeoInput): SeoResult {
   const facts = (text.match(/\b\d[\d,.]*%?/g) ?? []).length;
   add("facts", "geo", "Contains specific facts and numbers", facts >= 6, `${facts} numbers or statistics in the text.`, 2);
 
-  const score = (g: "seo" | "geo") => { const c = checks.filter((x) => x.group === g); const t = c.reduce((n, x) => n + x.weight, 0); return Math.round((c.filter((x) => x.ok).reduce((n, x) => n + x.weight, 0) / t) * 100); };
-  const seo = score("seo"), geo = score("geo");
-  return { seo, geo, total: Math.round((seo * 2 + geo) / 3), checks, words };
+  // ---- Quality (honesty and hygiene) ----
+  const lint = lintHtml(i.html, i.facts ?? []).findings.filter((f) => !f.fixed);
+  const altBad = images.filter((m) => m.alt && /\(.*(pexels|pixabay|unsplash|photo by|credit).*\)|photo by/i.test(m.alt)).length;
+  add("alt-clean", "quality", "Image descriptions are clean", altBad === 0, altBad ? `${altBad} image description${altBad === 1 ? " has" : "s have"} a photographer credit in it. Credits belong in the caption.` : "No photographer credits in image descriptions.", 2);
+  add("em-dash", "quality", "No em dashes", !/[\u2014\u2013]/.test(i.html), "Em dashes read as machine-written. Use commas or full stops.", 1);
+  add("title-real", "quality", "Title is a real headline, not the bare keyword", !isRawKeyword(i.title, i.keyword), "Write a headline a person would click.", 2);
+  add("slug-words", "quality", "Web address is 3 to 5 words", i.slug.split("-").filter(Boolean).length >= 3 && i.slug.split("-").filter(Boolean).length <= 5, `The web address ending has ${i.slug.split("-").filter(Boolean).length} words.`, 1);
+  add("links-cap", "quality", "No more than 3 internal links", internal <= 3, `${internal} internal links. Forced links hurt more than they help.`, 1);
+  for (const [id, label] of [["invented", "No invented personal experience"], ["feedback", "No invented reader feedback"], ["credential", "No false credentials"], ["absolute", "No absolute or guaranteed claims"]] as const) {
+    const hit = lint.filter((f) => f.id === id);
+    add(id, "quality", label, hit.length === 0, hit.length ? `Found: "${hit[0].detail}"` : "None found.", 3);
+  }
+
+  const score = (g: "seo" | "geo" | "quality") => { const c = checks.filter((x) => x.group === g); const t = c.reduce((n, x) => n + x.weight, 0); return Math.round((c.filter((x) => x.ok).reduce((n, x) => n + x.weight, 0) / t) * 100); };
+  const seo = score("seo"), geo = score("geo"), quality = score("quality");
+  return { seo, geo, quality, total: Math.round((seo * 2 + geo + quality) / 4), checks, words };
 }

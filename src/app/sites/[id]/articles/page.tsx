@@ -53,7 +53,7 @@ export default async function Articles({ params, searchParams }: { params: Promi
           </Link>
         ))}
       </div>
-      <ArticlesList siteId={id} rows={shown.map((x) => ({ id: x.id, title: x.title, status: x.status, publish_date: x.publish_date, wp_link: x.wp_link, category_name: x.category_name ?? null, seo: scoreOf(x)?.seo ?? null, geo: scoreOf(x)?.geo ?? null }))} />
+      <ArticlesList siteId={id} rows={shown.map((x) => ({ id: x.id, title: x.title, status: x.status, publish_date: x.publish_date, wp_link: x.wp_link, category_name: x.category_name ?? null, seoMeta: x.seo_meta_status ?? null, seo: scoreOf(x)?.seo ?? null, geo: scoreOf(x)?.geo ?? null }))} />
     </>
   );
 }

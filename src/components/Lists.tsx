@@ -7,7 +7,7 @@ import { groupSimilar, type Strictness } from "@/lib/similarity";
 import { MIN_PRIORITY } from "@/lib/priority";
 
 export interface TopicRow { id: string; phrase: string; cluster: string | null; intent: string | null; priority: number; status: string; scheduled_date: string | null }
-export interface ArticleRow { id: string; title: string; status: string; publish_date: string | null; wp_link: string | null; category_name?: string | null; seo?: number | null; geo?: number | null }
+export interface ArticleRow { id: string; title: string; status: string; publish_date: string | null; wp_link: string | null; category_name?: string | null; seoMeta?: string | null; seo?: number | null; geo?: number | null }
 
 async function call(siteId: string, action: string, body: unknown) {
   const res = await fetch(`/api/sites/${siteId}/${action}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -188,7 +188,7 @@ export function ArticlesList({ siteId, rows }: { siteId: string; rows: ArticleRo
             <tr key={x.id}>
               <td><input type="checkbox" className="chk" checked={sel.has(x.id)} onChange={() => toggle(x.id)} aria-label={`Select ${x.title}`} /></td>
               <td><Link href={`/sites/${siteId}/articles/${x.id}`}>{x.title || "(queued refresh)"}</Link></td>
-              <td><Badge status={x.status} /></td>
+              <td><Badge status={x.status} />{x.status === "published" && x.seoMeta === "failed" && <> <span className="badge bad" title="WordPress did not store the SEO title, description and focus keyword. See Settings, SEO connection.">SEO fields not saved</span></>}</td>
               <td className="muted" style={{ whiteSpace: "nowrap" }}>{x.category_name ? x.category_name.split(" > ").pop() : "-"}</td>
               <td style={{ whiteSpace: "nowrap" }}>{x.seo == null ? <span className="muted">-</span> : <><span className={`sc ${x.seo >= 80 ? "ok" : x.seo >= 60 ? "warn" : "bad"}`} title="SEO score">{x.seo}</span> <span className={`sc ${(x.geo ?? 0) >= 80 ? "ok" : (x.geo ?? 0) >= 60 ? "warn" : "bad"}`} title="AI (GEO) score">{x.geo}</span></>}</td>
               <td style={{ whiteSpace: "nowrap" }}>{fmtDate(x.publish_date)}</td>

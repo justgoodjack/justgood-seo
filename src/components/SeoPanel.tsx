@@ -10,7 +10,7 @@ export function SeoPanel({ keyword, title, slug, meta, html, domain }: { keyword
   const r = useMemo(() => checkSeo({ keyword, title, slug, metaDesc: meta, html, domain }), [keyword, title, slug, meta, html, domain]);
   const failing = r.checks.filter((c) => !c.ok).sort((a, b) => b.weight - a.weight);
   const passing = r.checks.filter((c) => c.ok);
-  const Group = ({ g, label }: { g: "seo" | "geo"; label: string }) => {
+  const Group = ({ g, label }: { g: "seo" | "geo" | "quality"; label: string }) => {
     const rows = (showAll ? r.checks : failing).filter((c) => c.group === g);
     if (!rows.length) return null;
     return (
@@ -31,10 +31,12 @@ export function SeoPanel({ keyword, title, slug, meta, html, domain }: { keyword
       <div className="row" style={{ gap: 14, margin: "10px 0 4px" }}>
         <div className={`scorebox ${scoreClass(r.seo)}`}><b>{r.seo}</b><span>SEO score</span></div>
         <div className={`scorebox ${scoreClass(r.geo)}`}><b>{r.geo}</b><span>AI score (GEO)</span></div>
+        <div className={`scorebox ${scoreClass(r.quality)}`}><b>{r.quality}</b><span>Quality</span></div>
         <p className="muted" style={{ margin: 0, flex: 1, minWidth: 200 }}>{failing.length === 0 ? "Everything passes. This article is well set up for search engines and AI assistants." : `${failing.length} thing${failing.length === 1 ? "" : "s"} to improve. The most important are listed first.`}</p>
       </div>
       <Group g="seo" label="Search engines (SEO)" />
       <Group g="geo" label="AI assistants (GEO)" />
+      <Group g="quality" label="Honesty and quality" />
       {passing.length > 0 && <button className="sm" style={{ marginTop: 14 }} onClick={() => setShowAll(!showAll)}>{showAll ? "Hide passing checks" : `Show ${passing.length} passing checks`}</button>}
     </div>
   );

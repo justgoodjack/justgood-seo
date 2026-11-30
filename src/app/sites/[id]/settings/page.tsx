@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { ActionButton } from "@/components/ActionButton";
 import { SettingsForm } from "@/components/SettingsForm";
+import { SeoConnect } from "@/components/SeoConnect";
 import { getSite } from "@/lib/siteData";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +21,9 @@ export default async function Settings({ params }: { params: Promise<{ id: strin
         <div className="step"><span className="no">2</span><div><h3>Send a test draft</h3><p>Creates one clearly labelled draft in WordPress (not published) to prove articles can reach your site.</p></div><span className="act"><ActionButton url={a("test-post")} label="Send test draft" /></span></div>
         <div className="step"><span className="no">3</span><div><h3>Index existing posts</h3><p>Read your current posts so new drafts can link to them. {linkCount} indexed so far.</p></div><span className="act"><ActionButton url={a("sync-posts")} label="Index posts" /></span></div>
       </div>
+
+      <h3 className="subh">SEO connection</h3>
+      <SeoConnect siteId={id} plugin={site.seo_plugin} />
 
       <h3 className="subh">Blog settings</h3>
       <SettingsForm site={site} />

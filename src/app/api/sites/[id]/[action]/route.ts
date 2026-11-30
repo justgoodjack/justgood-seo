@@ -5,6 +5,7 @@ import { buildCalendar, fillGaps, mineKeywords, rebalanceCalendar } from "@/lib/
 import { syncExistingPosts } from "@/lib/linker";
 import { deleteArticle, runGeneration, runPublishing, saveCategory } from "@/lib/pipeline";
 import { loadCategories, suggestCategory } from "@/lib/categories";
+import { auditSite } from "@/lib/audit";
 import { strip } from "@/lib/wordpress";
 import { syncGsc } from "@/lib/gsc";
 import { findOutreach, runGeoChecks, seedGeoPrompts } from "@/lib/geo";
@@ -44,6 +45,11 @@ export async function POST(req: NextRequest, { params }: Ctx) {
         }
         return NextResponse.json({ assigned, undecided, checked: (data ?? []).length });
       }
+      case "site-audit": {
+        const last = (await db().from("articles").select("wp_link,meta_desc").eq("site_id", id).eq("status", "published").not("wp_link", "is", null).order("published_at", { ascending: false }).limit(1)).data as { wp_link: string; meta_desc: string }[] | null;
+        return NextResponse.json({ items: await auditSite(site, last?.[0] ? { link: last[0].wp_link, metaDesc: last[0].meta_desc } : null) });
+      }
+      case "test-seo": return NextResponse.json({ ok: true, ...(await new WP(site).testSeoFields()) });
       case "test-post": return NextResponse.json({ ok: true, ...(await new WP(site).testDraft()) });
       case "sync-posts": return NextResponse.json(await syncExistingPosts(site, 40));
       case "mine-keywords": return NextResponse.json(await mineKeywords(site, body.seeds));

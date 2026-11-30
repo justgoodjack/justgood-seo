@@ -406,3 +406,20 @@ dialog.modal::backdrop { background: rgba(8, 14, 26, .55); backdrop-filter: blur
 .featcard { display: grid; grid-template-columns: 210px 1fr; gap: 18px; align-items: center; margin-bottom: 16px; }
 .featcard .hero-img, .featcard .hero-empty { width: 100%; }
 @media (max-width: 640px) { .featcard { grid-template-columns: 1fr; } }
+
+/* SEO and AI-readiness check */
+.scorebox { display: grid; place-items: center; min-width: 96px; padding: 10px 14px; border-radius: 12px; border: 2px solid var(--line); background: var(--sunk); }
+.scorebox b { font: 700 34px/1 var(--display); letter-spacing: -0.03em; }
+.scorebox span { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); margin-top: 4px; }
+.scorebox.ok { border-color: var(--ok); background: var(--ok-wash); } .scorebox.ok b { color: var(--ok); }
+.scorebox.warn { border-color: var(--mark); background: var(--mark-wash); }
+.scorebox.bad { border-color: var(--bad); background: var(--bad-wash); } .scorebox.bad b { color: var(--bad); }
+.checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.checklist li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; font-size: 14px; align-items: start; }
+.checklist .mark2 { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; margin-top: 1px; }
+.checklist .pass .mark2 { background: var(--ok-wash); color: var(--ok); }
+.checklist .fail .mark2 { background: var(--bad-wash); color: var(--bad); }
+.sc { display: inline-block; min-width: 30px; text-align: center; font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 99px; }
+.sc.ok { background: var(--ok-wash); color: var(--ok); } .sc.warn { background: var(--mark); color: var(--mark-ink); } .sc.bad { background: var(--bad-wash); color: var(--bad); }
+.auditlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.auditlist li { display: grid; grid-template-columns: 74px 1fr; gap: 12px; align-items: start; font-size: 14px; }

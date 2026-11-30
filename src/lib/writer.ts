@@ -1,4 +1,5 @@
 import { generate } from "./gemini";
+import { enforceSeo, slugFromKeyword } from "./seoFix";
 import { findYouTubeVideo } from "./media";
 import type { LinkCandidate } from "./linker";
 import type { Site } from "./types";
@@ -20,6 +21,12 @@ Hard rules:
 - Cite primary sources inline with <a href> links to the real source pages you found. Link text must be descriptive.
 - Output clean semantic HTML only for the body: h2, h3, p, ul, ol, li, table, strong, em, a, blockquote. No h1, no <html>/<body>, no inline styles, no scripts, no markdown.
 - Insert exactly 2 image placeholders as HTML comments in the form <!--IMG: short concrete visual description, no text in image--> directly after the opening answer of two different H2 sections. Never write <img> tags yourself. Descriptions must describe a scene with no writing in it (no signs, placards, posters, books, screens, labels) and must not repeat the article title.
+- Keyword rules (these decide the article's SEO score, follow them exactly):
+  * Use the exact target keyword phrase in the first paragraph (within the first 60 words).
+  * Use the exact phrase, or a close variation, in at least two H2 headings.
+  * Use the exact phrase naturally about once every 120 to 150 words (roughly 10 times in 1,500 words). Never stuff it.
+  * Link to at least 2 trusted outside sources (government, research, major publications) inside the text, plus the internal links you are given.
+- Readability rules: paragraphs of 2 to 4 sentences (under 90 words), sentences mostly under 20 words, active voice, plain words, short lists where they help.
 - No filler intros ("In today's fast-paced world"), no AI-sounding clichés, no em dashes.`;
 
 function stripUnsafe(html: string): string {
@@ -54,7 +61,7 @@ Write a complete article of roughly 1,400 to 1,900 words that would deserve to r
 ${linkBlock}
 Respond in EXACTLY this format, nothing before or after:
 ===META===
-{"title": "...(under 62 chars, includes keyword naturally)", "slug": "kebab-case-slug", "meta_description": "...(140-155 chars)", "image_prompt": "...(one sentence describing a hero PHOTO SCENE in this style: ${site.image_style}. Describe only visible subjects, setting, light and mood. Never include the article title or any words, and avoid scenes where writing would appear: no signs, placards, posters, books, screens or labels)", "faq": [{"q": "...", "a": "...(1-3 sentences, plain text)"}]}
+{"title": "...(50 to 60 chars, STARTS with the exact keyword when it reads naturally, otherwise contains it; add a number if the topic is a list or a year)", "slug": "short-kebab-case-using-the-keyword", "meta_description": "...(140 to 155 chars, contains the exact keyword, states the benefit, ends with a reason to click)", "image_prompt": "...(one sentence describing a hero PHOTO SCENE in this style: ${site.image_style}. Describe only visible subjects, setting, light and mood. Never include the article title or any words, and avoid scenes where writing would appear: no signs, placards, posters, books, screens or labels)", "faq": [{"q": "...", "a": "...(1-3 sentences, plain text)"}]}
 ===BODY===
 <the HTML body>`;
 
@@ -75,12 +82,17 @@ Respond in EXACTLY this format, nothing before or after:
   const seen = new Set<string>();
   const sources = r.sources.filter((s) => (seen.has(s.uri) ? false : (seen.add(s.uri), true)));
 
+  // The basics never depend on the AI remembering: web address, description and image text are enforced in code.
+  let title = String(meta.title ?? keyword).slice(0, 120).trim();
+  if (!title.toLowerCase().includes(keyword.toLowerCase()) && `${keyword[0].toUpperCase()}${keyword.slice(1)}: ${title}`.length <= 65) title = `${keyword[0].toUpperCase()}${keyword.slice(1)}: ${title}`;
+  const fixed = enforceSeo({ title, slug: slugFromKeyword(keyword), metaDesc: String(meta.meta_description ?? ""), html }, keyword);
+
   return {
-    title: String(meta.title ?? keyword).slice(0, 120),
-    slug: String(meta.slug ?? keyword).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80),
-    metaDesc: String(meta.meta_description ?? "").slice(0, 170),
+    title,
+    slug: fixed.slug,
+    metaDesc: fixed.metaDesc,
     imagePrompt: String(meta.image_prompt ?? `${keyword}, ${site.image_style}`),
-    html,
+    html: fixed.html,
     faq: Array.isArray(meta.faq) ? meta.faq.filter((f: { q?: string; a?: string }) => f.q && f.a) : [],
     sources,
   };

@@ -91,11 +91,22 @@ export class WP {
     return { id: m.id, url: m.source_url };
   }
 
-  private seoMeta(desc: string): Record<string, string> | undefined {
-    if (!desc) return undefined;
-    if (this.site.seo_plugin === "yoast") return { _yoast_wpseo_metadesc: desc };
-    if (this.site.seo_plugin === "rankmath") return { rank_math_description: desc };
+  /** The SEO plugin's own fields: description and focus keyword. WordPress ignores them unless the site has registered them for the REST API. */
+  private seoMeta(desc: string, focusKeyword?: string | null): Record<string, string> | undefined {
+    const kw = (focusKeyword ?? "").trim();
+    if (!desc && !kw) return undefined;
+    if (this.site.seo_plugin === "yoast") return { ...(desc ? { _yoast_wpseo_metadesc: desc } : {}), ...(kw ? { _yoast_wpseo_focuskw: kw } : {}) };
+    if (this.site.seo_plugin === "rankmath") return { ...(desc ? { rank_math_description: desc } : {}), ...(kw ? { rank_math_focus_keyword: kw } : {}) };
     return undefined;
+  }
+
+  /** Read the post back and check the SEO fields really stuck. null = could not tell. */
+  async seoFieldsSaved(postId: number, sent: Record<string, string>): Promise<boolean | null> {
+    try {
+      const r = await this.json<{ meta?: Record<string, unknown> | unknown[] }>(await this.req(`/wp/v2/posts/${postId}`, {}, "?context=edit&_fields=meta"));
+      const m = (Array.isArray(r.meta) ? {} : r.meta ?? {}) as Record<string, unknown>;
+      return Object.entries(sent).every(([k, v]) => String(m[k] ?? "").trim() === v.trim());
+    } catch { return null; }
   }
 
   /** Look for a post we may have created right before WordPress crashed. */
@@ -123,10 +134,11 @@ export class WP {
     mediaId?: number | null;
     mediaUrl?: string | null;
     categoryId?: number | null;
-  }): Promise<{ id: number; link: string; dropped: string[] }> {
+    focusKeyword?: string | null;
+  }): Promise<{ id: number; link: string; dropped: string[]; seoSaved: boolean | null }> {
     type Key = "meta" | "schema" | "media" | "category" | "excerpt";
     const LABEL: Record<Key, string> = { meta: "the SEO plugin description", schema: "the FAQ schema block", media: "the featured image (shown at the top of the article instead)", category: "the category", excerpt: "the excerpt" };
-    const meta = this.seoMeta(p.excerpt);
+    const meta = this.seoMeta(p.excerpt, p.focusKeyword);
     const noSchema = p.html.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, "").trim();
     const hasSchema = noSchema !== p.html.trim();
     const cover = p.mediaUrl ? `<figure class="wp-block-image"><img src="${p.mediaUrl}" alt="${p.title.replace(/"/g, "&quot;")}" /></figure>\n` : "";
@@ -202,7 +214,21 @@ export class WP {
         stillOut.forEach((k) => omit.add(k));
       }
     }
-    return { ...live, dropped: [...omit].map((k) => LABEL[k]) };
+    // Prove the SEO fields were really stored, instead of assuming.
+    const seoSaved = meta ? (omit.has("meta") ? false : await this.seoFieldsSaved(live.id, meta)) : null;
+    return { ...live, dropped: [...omit].map((k) => LABEL[k]), seoSaved };
+  }
+
+  /** Create a throwaway draft with SEO fields, read them back, then move it to the trash. */
+  async testSeoFields(): Promise<{ plugin: string; saved: boolean | null; keys: string[] }> {
+    const meta = this.seoMeta("SEO field connection test description", "seo connection test");
+    if (!meta) return { plugin: this.site.seo_plugin, saved: null, keys: [] };
+    const res = await this.req("/wp/v2/posts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: "SEO connection test (safe to delete)", content: "<p>Test.</p>", status: "draft", meta }) });
+    const out = await this.json<{ id?: number }>(res);
+    if (typeof out.id !== "number") throw new Error("WordPress replied, but did not create the test post.");
+    const saved = await this.seoFieldsSaved(out.id, meta);
+    await this.trashPost(out.id).catch(() => undefined);
+    return { plugin: this.site.seo_plugin, saved, keys: Object.keys(meta) };
   }
 
   /** Create one clearly labelled draft so the whole write path can be proven safely. */

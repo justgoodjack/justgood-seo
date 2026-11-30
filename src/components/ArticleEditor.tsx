@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Article } from "@/lib/types";
 import { PhotoDialog, type Picked } from "./PhotoDialog";
+import { SeoPanel } from "./SeoPanel";
 
 const TOOLS: ({ label: string; cmd: string; val?: string; title: string } | "sep")[] = [
   { label: "B", cmd: "bold", title: "Bold" },
@@ -21,7 +22,7 @@ const TOOLS: ({ label: string; cmd: string; val?: string; title: string } | "sep
   { label: "Redo", cmd: "redo", title: "Redo" },
 ];
 
-export function ArticleEditor({ a, siteId, queueHref, listHref, nextHref, queueCount }: { a: Article; siteId: string; queueHref: string; listHref: string; nextHref: string; queueCount: number }) {
+export function ArticleEditor({ a, siteId, queueHref, listHref, nextHref, queueCount, focusKeyword, domain }: { a: Article; siteId: string; queueHref: string; listHref: string; nextHref: string; queueCount: number; focusKeyword: string; domain: string }) {
   const [t, setT] = useState(a.title);
   const [slug, setSlug] = useState(a.slug);
   const [meta, setMeta] = useState(a.meta_desc);
@@ -145,7 +146,7 @@ export function ArticleEditor({ a, siteId, queueHref, listHref, nextHref, queueC
     const res = await fetch(`/api/articles/${a.id}/publish`, { method: "POST" });
     const j = await res.json();
     setMsg(res.ok ? (isLive && !j.dropped?.length ? "Live post updated and confirmed on WordPress." : j.dropped?.length ? `Published and confirmed live. A WordPress plugin crashed on: ${j.dropped.join("; ")}.` : "Published and confirmed live on WordPress.") : "Couldn't publish: " + j.error);
-    if (res.ok) setLiveLink(j.link);
+    if (res.ok) { setLiveLink(j.link); if (j.seoSaved === false) setMsg((m) => `${m} Note: WordPress did not store the focus keyword and description. Fix it once in Settings, SEO connection.`); }
     setBusy(false); router.refresh();
   }
 
@@ -182,6 +183,8 @@ export function ArticleEditor({ a, siteId, queueHref, listHref, nextHref, queueC
           </div>
         )}
       </div>
+
+      <div style={{ marginTop: 16 }}><SeoPanel keyword={focusKeyword} title={t} slug={slug} meta={meta} html={html} domain={domain} /></div>
 
       <div className="card formcard" style={{ marginTop: 16 }}>
         <p className="railtitle">Publishing details</p>

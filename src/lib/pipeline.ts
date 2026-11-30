@@ -5,6 +5,7 @@ import { faqJsonLd, withSchema, writeArticle } from "./writer";
 import { indexPost, relatedLinks } from "./linker";
 import { strip, WP } from "./wordpress";
 import { loadCategories, suggestCategory } from "./categories";
+import { enforceSeo } from "./seoFix";
 import { generate } from "./gemini";
 import type { Article, Keyword, Site } from "./types";
 
@@ -93,6 +94,7 @@ export async function generateForKeyword(site: Site, kw: Keyword): Promise<strin
   const draft = await writeArticle(site, kw.phrase, links);
 
   draft.html = await fillInlineImages(site, draft.html, draft.title, draft.slug || slugify(kw.phrase));
+  draft.html = enforceSeo({ title: draft.title, slug: draft.slug, metaDesc: draft.metaDesc, html: draft.html }, kw.phrase).html; // image text now exists, so make sure it carries the keyword
   const img = await attachImage(site, draft.title, draft.imagePrompt, draft.slug || slugify(kw.phrase));
   const mediaId = img?.id ?? null;
   const imgUrl = img?.url ?? null;
@@ -150,8 +152,11 @@ export async function generateRefresh(site: Site, art: Article): Promise<void> {
 }
 
 /** Push one approved article to WordPress and index it for internal linking. */
-export async function publishArticle(site: Site, art: Article): Promise<{ id: number; link: string; dropped: string[] }> {
+export async function publishArticle(site: Site, art: Article): Promise<{ id: number; link: string; dropped: string[]; seoSaved: boolean | null }> {
   const wp = new WP(site);
+  // The focus keyword is the topic this article was written for. Refreshes keep whatever the post already has.
+  let focusKeyword: string | null = null;
+  if (art.keyword_id) focusKeyword = ((await db().from("keywords").select("phrase").eq("id", art.keyword_id).maybeSingle()).data as { phrase: string } | null)?.phrase ?? null;
   // The category matters: on blogs that only show posts inside their categories, the wrong one hides the post.
   // Updating a live post leaves its categories alone unless one was explicitly chosen.
   let categoryId: number | null = art.category_id ?? null;
@@ -173,9 +178,10 @@ export async function publishArticle(site: Site, art: Article): Promise<{ id: nu
     mediaId: art.featured_media_id,
     mediaUrl: art.featured_img_url,
     categoryId,
+    focusKeyword,
   });
   must(
-    await db().from("articles").update({ status: "published", wp_post_id: res.id, wp_link: res.link, published_at: new Date().toISOString(), notes: res.dropped.length ? `Published, but WordPress crashed while saving it, so we left out: ${res.dropped.join("; ")}. A WordPress plugin is rejecting that part.` : null }).eq("id", art.id).select("id"),
+    await db().from("articles").update({ status: "published", wp_post_id: res.id, wp_link: res.link, published_at: new Date().toISOString(), notes: [res.dropped.length ? `Published, but WordPress crashed while saving it, so we left out: ${res.dropped.join("; ")}. A WordPress plugin is rejecting that part.` : "", res.seoSaved === false ? "WordPress did not store the SEO fields (focus keyword and description), so the SEO plugin will show the keyword as not set. Fix it once in Settings, SEO connection." : ""].filter(Boolean).join(" ") || null }).eq("id", art.id).select("id"),
   );
   if (art.keyword_id) await db().from("keywords").update({ status: "published" }).eq("id", art.keyword_id);
   await indexPost(site.id, { id: res.id, link: res.link, title: art.title, summary: art.meta_desc }).catch(() => undefined);

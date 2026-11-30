@@ -2,7 +2,9 @@ import Link from "next/link";
 import { db, must } from "@/lib/db";
 import { ActionButton } from "@/components/ActionButton";
 import { ArticlesList } from "@/components/Lists";
-import type { Article } from "@/lib/types";
+import { checkSeo } from "@/lib/seoCheck";
+import { getSite } from "@/lib/siteData";
+import type { Article, Keyword } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +20,9 @@ export default async function Articles({ params, searchParams }: { params: Promi
   const { id } = await params;
   const { status = "all", notice } = await searchParams;
   const articles = must(await db().from("articles").select("*").eq("site_id", id).order("publish_date", { ascending: false, nullsFirst: true }).limit(300)) as Article[];
+  const site = await getSite(id);
+  const kws = new Map(((must(await db().from("keywords").select("id,phrase").eq("site_id", id).limit(1000)) as Pick<Keyword, "id" | "phrase">[])).map((k) => [k.id, k.phrase]));
+  const scoreOf = (x: Article) => (x.html_body ? checkSeo({ keyword: (x.keyword_id && kws.get(x.keyword_id)) || x.title, title: x.title, slug: x.slug, metaDesc: x.meta_desc, html: x.html_body, domain: site.domain }) : null);
   const tab = TABS.find((t) => t.key === status) ?? TABS[0];
   const shown = tab.match ? articles.filter((a) => tab.match!.includes(a.status)) : articles;
   const n = (t: (typeof TABS)[number]) => (t.match ? articles.filter((a) => t.match!.includes(a.status)).length : articles.length);
@@ -48,7 +53,7 @@ export default async function Articles({ params, searchParams }: { params: Promi
           </Link>
         ))}
       </div>
-      <ArticlesList siteId={id} rows={shown.map((x) => ({ id: x.id, title: x.title, status: x.status, publish_date: x.publish_date, wp_link: x.wp_link, category_name: x.category_name ?? null }))} />
+      <ArticlesList siteId={id} rows={shown.map((x) => ({ id: x.id, title: x.title, status: x.status, publish_date: x.publish_date, wp_link: x.wp_link, category_name: x.category_name ?? null, seo: scoreOf(x)?.seo ?? null, geo: scoreOf(x)?.geo ?? null }))} />
     </>
   );
 }

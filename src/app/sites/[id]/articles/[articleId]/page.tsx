@@ -4,6 +4,7 @@ import { db, must } from "@/lib/db";
 import { FeaturedCard } from "@/components/FeaturedCard";
 import { ArticleEditor } from "@/components/ArticleEditor";
 import { Badge, fmtDate } from "@/components/Badge";
+import { getSite } from "@/lib/siteData";
 import type { Article } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +26,8 @@ export default async function ArticlePage({ params, searchParams }: { params: Pr
   const nextAfter = idx >= 0 ? after[idx] ?? after[idx - 1] ?? null : after[0] ?? null;
   const nextHref = nextAfter ? `${base}/${nextAfter.id}` : queueHref;
   const queued = a.status === "queued";
+  const site = await getSite(id);
+  const focusKeyword = (a.keyword_id ? ((await db().from("keywords").select("phrase").eq("id", a.keyword_id).maybeSingle()).data as { phrase: string } | null)?.phrase : null) ?? a.title;
 
   return (
     <>
@@ -61,7 +64,7 @@ export default async function ArticlePage({ params, searchParams }: { params: Pr
       ) : (
         <>
           <FeaturedCard articleId={a.id} title={a.title} url={a.featured_img_url} />
-          <ArticleEditor a={a} siteId={id} queueHref={queueHref} listHref={base} nextHref={nextHref} queueCount={queue.length} />
+          <ArticleEditor a={a} siteId={id} queueHref={queueHref} listHref={base} nextHref={nextHref} queueCount={queue.length} focusKeyword={focusKeyword} domain={site.domain} />
           {a.sources?.length > 0 && (
             <details className="card" style={{ marginTop: 16 }}>
               <summary style={{ cursor: "pointer", fontWeight: 700 }}>Research sources ({a.sources.length})</summary>

@@ -18,6 +18,10 @@ function describe(action: string, d: Record<string, unknown>): Summary {
         `${plural(cats, "category")} found on the site`,
       ] };
     }
+    case "test-seo":
+      return d.saved === true ? { title: "SEO fields are saving correctly", lines: ["The focus keyword and description reached your SEO plugin.", "New posts will have them set automatically."] }
+        : d.saved === false ? { title: "WordPress ignored the SEO fields", lines: ["This is why your SEO plugin shows the focus keyword as not set.", "Install the one-time snippet below, then run this test again."] }
+        : { title: "Couldn't tell", lines: [d.keys && (d.keys as string[]).length ? "WordPress did not answer the read-back request. Try again." : "Set your SEO plugin (Rank Math or Yoast) in the settings first."] };
     case "test-post":
       return { title: "A test draft was created in WordPress", lines: [`Look for "SEO Engine test draft" under Posts, Drafts in your WordPress admin (post number ${d.id})`, "You can delete it from there. Nothing was published."] };
     case "sync-posts":

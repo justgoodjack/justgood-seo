@@ -1,6 +1,7 @@
 import { db, must } from "@/lib/db";
 import { ActionButton } from "@/components/ActionButton";
 import { fmtDate } from "@/components/Badge";
+import { SiteAuditCard } from "@/components/SiteAuditCard";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,7 @@ export default async function AiVisibility({ params }: { params: Promise<{ id: s
           <ActionButton url={`/api/sites/${id}/geo-run`} label="Check now" mark />
         </div>
       </div>
+      <SiteAuditCard siteId={id} />
       {geo.length > 0 && <p className="muted" style={{ marginTop: -8, marginBottom: 14 }}>Cited in {cited} of the last {geo.length} checks.</p>}
       <div className="card pad0 tablewrap"><table>
         <thead><tr><th>Question</th><th>Result</th><th className="num">Checked</th></tr></thead>

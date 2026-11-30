@@ -4,6 +4,7 @@ import { lintHtml, type LintFinding } from "./lint";
 import { validateLinks } from "./linkRules";
 import { fitSeoTitle, slugFromTitle, isRawKeyword, fitMeta } from "./titles";
 import { JUSTIN_VOICE, DEFAULT_DISCLAIMERS } from "./persona";
+import { writeStaged } from "./staged";
 import { findYouTubeVideo } from "./media";
 import type { LinkCandidate } from "./linker";
 import type { Site } from "./types";
@@ -80,8 +81,16 @@ Respond in EXACTLY this format, nothing before or after:
 ===BODY===
 <the HTML body>`;
 
-  const r = await generate({ system: SYSTEM, prompt, grounding: true, temperature: 0.6 });
-  const { meta, body } = parseSections(r.text);
+  // Outline first, then section by section. If staging fails for any reason, fall back to one single call.
+  let meta: Record<string, unknown>, body: string, r: { sources: { uri: string; title: string }[] };
+  try {
+    const ctx = `Blog: ${site.name} (${site.domain}). Niche: ${site.niche || "general"}.\n${persona}${ymyl}${voice}${examples}${extraContext}`;
+    const st = await writeStaged(SYSTEM, ctx, keyword, site.image_style, linkBlock);
+    meta = st.meta; body = st.body; r = { sources: st.sources };
+  } catch {
+    const one = await generate({ system: SYSTEM, prompt, grounding: true, temperature: 0.6 });
+    ({ meta, body } = parseSections(one.text)); r = one;
+  }
 
   let html = stripUnsafe(body);
 

@@ -1,0 +1,54 @@
+// Outline first, then one focused call per section. Smaller steps are easier for any model to get right.
+import { generate, parseJson } from "./gemini";
+
+export interface Outline { title: string; meta_description: string; image_prompt: string; slug?: string; sections: { h2: string; point: string }[]; faq: { q: string; a?: string }[] }
+export interface StagedResult { meta: Record<string, unknown>; body: string; sources: { uri: string; title: string }[] }
+
+const clean = (h: string) => h.replace(/^```(?:html)?\s*/i, "").replace(/```\s*$/, "").trim();
+
+/** The planning call: structure only, no prose. */
+export async function planOutline(system: string, context: string, keyword: string, imageStyle: string): Promise<Outline> {
+  const prompt = `${context}
+Plan (do not write) an article for the target keyword "${keyword}".
+Return JSON only: {"title": "45 to 60 chars, a real headline, contains the keyword, never the bare keyword", "meta_description": "140 to 155 chars, contains the exact keyword", "image_prompt": "one sentence hero PHOTO scene in this style: ${imageStyle}; no writing, signs or screens", "sections": [{"h2": "heading", "point": "one sentence: what this section must establish"}], "faq": [{"q": "question"}]}
+Rules: 5 to 7 sections. The exact keyword or a close variation appears in at least two section headings. The first section directly answers the main question. Include one section that fits a comparison table or list. 4 to 5 FAQ questions. No em dashes.`;
+  const r = await generate({ system, prompt, json: true, temperature: 0.5 });
+  const o = parseJson<Outline>(r.text);
+  if (!o.sections?.length || o.sections.length < 3) throw new Error("Outline had too few sections");
+  return o;
+}
+
+async function section(system: string, context: string, keyword: string, o: Outline, i: number, linkBlock: string) {
+  const s = o.sections[i];
+  const prompt = `${context}
+Article: "${o.title}" (keyword "${keyword}"). Full outline: ${o.sections.map((x, n) => `${n + 1}. ${x.h2}`).join(" | ")}
+Write ONLY section ${i + 1}: <h2>${s.h2}</h2> then its body. Goal: ${s.point}
+- Open with a direct, self-contained 2-sentence answer, then expand in short paragraphs (2 to 4 sentences). ${i === 0 ? "This is the opening section: use the exact keyword in the first sentence." : ""}
+- Ground every fact with Google Search; cite 1 to 2 real outside sources inline with <a href>. Never invent numbers, prices or quotes.
+- ${i === 1 || i === 2 ? "Place one <!--IMG: concrete visual scene, no text in image--> placeholder right after the opening answer. " : ""}Do not repeat other sections. Do not write a conclusion or FAQ.
+- 160 to 320 words. Clean HTML only (h2, h3, p, ul, ol, li, table, strong, em, a). No markdown.
+${linkBlock}`;
+  const r = await generate({ system, prompt, grounding: true, temperature: 0.6 });
+  return { html: clean(r.text), sources: r.sources };
+}
+
+export async function writeStaged(system: string, context: string, keyword: string, imageStyle: string, linkBlock: string): Promise<StagedResult> {
+  const o = await planOutline(system, context, keyword, imageStyle);
+  const results: { html: string; sources: { uri: string; title: string }[] }[] = [];
+  for (let i = 0; i < o.sections.length; i += 3) { // three at a time keeps us inside the time limit and the API rate limit
+    const batch = await Promise.all(o.sections.slice(i, i + 3).map((_, k) => section(system, context, keyword, o, i + k, linkBlock)));
+    results.push(...batch);
+  }
+  const faqR = await generate({
+    system, grounding: true, temperature: 0.5,
+    prompt: `${context}\nWrite the FAQ for "${o.title}". Return JSON only: [{"q":"...","a":"1 to 3 plain sentences, grounded in search, no invented facts"}] for exactly these questions: ${JSON.stringify(o.faq.map((f) => f.q))}`,
+  });
+  let faq: { q: string; a: string }[] = [];
+  try { faq = parseJson<{ q: string; a: string }[]>(faqR.text).filter((f) => f.q && f.a); } catch { /* keep none */ }
+  const faqHtml = faq.length ? `<h2>Frequently Asked Questions</h2>\n${faq.map((f) => `<h3>${f.q.replace(/\?*$/, "?")}</h3>\n<p>${f.a}</p>`).join("\n")}` : "";
+  return {
+    meta: { title: o.title, meta_description: o.meta_description, image_prompt: o.image_prompt, faq },
+    body: [...results.map((r) => r.html), faqHtml].filter(Boolean).join("\n\n"),
+    sources: [...results.flatMap((r) => r.sources), ...faqR.sources],
+  };
+}

@@ -7,6 +7,7 @@ import { strip, WP } from "./wordpress";
 import { loadCategories, suggestCategory } from "./categories";
 import { enforceSeo } from "./seoFix";
 import { fitSeoTitle } from "./titles";
+import { reviseDraft } from "./revise";
 import { generate } from "./gemini";
 import type { Article, Keyword, Site } from "./types";
 
@@ -94,6 +95,10 @@ export async function generateForKeyword(site: Site, kw: Keyword): Promise<strin
   const links = await relatedLinks(site.id, kw.phrase, 3, null, { min: site.min_link_similarity ?? 0.6, excludes: site.link_excludes }).catch(() => []);
   const draft = await writeArticle(site, kw.phrase, links);
 
+  // Automatic revise loop: grade the draft, fix only what failed, grade again (max 2 rounds).
+  const rev = await reviseDraft({ title: draft.title, slug: draft.slug, metaDesc: draft.metaDesc, html: draft.html }, kw.phrase, site.domain, links.map((l) => l.url), site.author_facts ?? []).catch(() => null);
+  if (rev) draft.html = rev.html;
+  const attention = (rev?.remaining ?? []).filter((c) => c.weight >= 3).map((c) => c.label);
   draft.html = await fillInlineImages(site, draft.html, draft.title, draft.slug || slugify(kw.phrase));
   draft.html = enforceSeo({ title: draft.title, slug: draft.slug, metaDesc: draft.metaDesc, html: draft.html }, kw.phrase).html; // image text now exists, so make sure it carries the keyword
   const img = await attachImage(site, draft.title, draft.imagePrompt, draft.slug || slugify(kw.phrase));
@@ -116,6 +121,7 @@ export async function generateForKeyword(site: Site, kw: Keyword): Promise<strin
       status,
       publish_date: kw.scheduled_date ?? addDays(todayUTC(), 1),
       sources: draft.sources.slice(0, 15),
+      notes: attention.length ? `Needs attention: ${attention.join("; ")}.` : null,
     }).select("id").single(),
   ) as { id: string };
   await db().from("keywords").update({ status: "drafted" }).eq("id", kw.id);

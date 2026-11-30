@@ -3,6 +3,7 @@ import { addDays, sleep, todayUTC } from "./config";
 import { generate, parseJson } from "./gemini";
 import type { Site, Keyword } from "./types";
 import { similar, tokens } from "./similarity";
+import { loadCovered, findCovered } from "./covered";
 import { MIN_PRIORITY } from "./priority";
 import { coverage, type CovItem } from "./coverage";
 
@@ -61,11 +62,13 @@ export async function mineKeywords(site: Site, seeds?: string[]) {
   );
   const candidates = [...merged.entries()].filter(([k]) => !existing.has(k)).sort((a, b) => b[1] - a[1]);
   // Skip anything too close to a topic we already have, or to a better one found in this same run.
+  const covered = await loadCovered(site); // posts already on the blog and drafts already written
   const seen = [...existing].map((p) => tokens(p));
   const fresh: [string, number][] = [];
   let similarSkipped = 0;
   for (const c of candidates) {
     const t = tokens(c[0]);
+    if (findCovered(c[0], covered)) { similarSkipped++; continue; }
     if (seen.some((x) => similar(t, x, "normal"))) { similarSkipped++; continue; }
     seen.push(t); fresh.push(c);
     if (fresh.length >= 120) break;

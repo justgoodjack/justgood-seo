@@ -3,6 +3,7 @@ import { db, must } from "@/lib/db";
 import { WP } from "@/lib/wordpress";
 import { buildCalendar, fillGaps, mineKeywords, rebalanceCalendar } from "@/lib/keywords";
 import { syncExistingPosts } from "@/lib/linker";
+import { markCoveredTopics } from "@/lib/covered";
 import { deleteArticle, runGeneration, runPublishing, saveCategory } from "@/lib/pipeline";
 import { loadCategories, suggestCategory } from "@/lib/categories";
 import { auditSite } from "@/lib/audit";
@@ -51,6 +52,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
       }
       case "test-seo": return NextResponse.json({ ok: true, ...(await new WP(site).testSeoFields()) });
       case "test-post": return NextResponse.json({ ok: true, ...(await new WP(site).testDraft()) });
+      case "mark-covered": return NextResponse.json(await markCoveredTopics(site));
       case "sync-posts": return NextResponse.json(await syncExistingPosts(site, 40));
       case "mine-keywords": return NextResponse.json(await mineKeywords(site, body.seeds));
       case "fill-gaps": return NextResponse.json(await fillGaps(site, { today: body.today }));

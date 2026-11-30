@@ -8,6 +8,7 @@ import { loadCategories, suggestCategory } from "./categories";
 import { enforceSeo } from "./seoFix";
 import { fitSeoTitle } from "./titles";
 import { reviseDraft } from "./revise";
+import { loadCovered, findCovered, semanticCovered, type Covered } from "./covered";
 import { generate } from "./gemini";
 import type { Article, Keyword, Site } from "./types";
 
@@ -233,6 +234,7 @@ export async function runGeneration(opts: { siteId?: string; budgetMs?: number; 
     perSite.push(jobs);
   }
 
+  const coveredCache = new Map<string, Covered[]>();
   outer: for (let round = 0; ; round++) {
     let any = false;
     for (const jobs of perSite) {
@@ -245,6 +247,15 @@ export async function runGeneration(opts: { siteId?: string; budgetMs?: number; 
           await generateRefresh(job.site, job.refresh);
           out.push(`refresh:${job.site.name}:${job.refresh.id}`);
         } else if (job.kw) {
+          // Never rewrite what the blog already has: check the live site, then meaning-based, before spending a draft.
+          if (!coveredCache.has(job.site.id)) coveredCache.set(job.site.id, await loadCovered(job.site));
+          const dup = findCovered(job.kw.phrase, coveredCache.get(job.site.id)!, job.kw.id);
+          const dupTitle = dup?.title ?? (await semanticCovered(job.site, job.kw.phrase));
+          if (dupTitle) {
+            await db().from("keywords").update({ status: "skipped", scheduled_date: null }).eq("id", job.kw.id);
+            out.push(`skipped:${job.site.name}:${job.kw.phrase} (already covered by "${dupTitle}")`);
+            continue;
+          }
           await generateForKeyword(job.site, job.kw);
           out.push(`draft:${job.site.name}:${job.kw.phrase}`);
         }

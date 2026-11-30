@@ -24,6 +24,8 @@ function describe(action: string, d: Record<string, unknown>): Summary {
         : { title: "Couldn't tell", lines: [d.keys && (d.keys as string[]).length ? "WordPress did not answer the read-back request. Try again." : "Set your SEO plugin (Rank Math or Yoast) in the settings first."] };
     case "test-post":
       return { title: "A test draft was created in WordPress", lines: [`Look for "SEO Engine test draft" under Posts, Drafts in your WordPress admin (post number ${d.id})`, "You can delete it from there. Nothing was published."] };
+    case "mark-covered":
+      return num("marked") ? { title: `Skipped ${plural(num("marked"), "topic")} you have already covered`, lines: [...((d.examples as string[]) ?? []), "They will not be written again."] } : { title: "No repeats found", lines: [`Checked ${plural(num("checked"), "unwritten topic")} against your live posts and drafts.`] };
     case "sync-posts":
       return { title: `Indexed ${plural(num("indexedNow"), "post")}`, lines: [`${plural(num("totalOnSite"), "published post")} on your site`, ...(num("remaining") > 0 ? [`${num("remaining")} more to go. Run this again to continue.`] : ["Everything is indexed"])] };
     case "mine-keywords":

@@ -4,7 +4,7 @@ import { generate, parseJson } from "./gemini";
 import type { Site, Keyword } from "./types";
 import { similar, tokens } from "./similarity";
 import { loadCovered, findCovered } from "./covered";
-import { oneTopicPerIdea, columnLookup } from "./planning";
+import { oneTopicPerIdea, columnLookup, sortClustersIntoColumns } from "./planning";
 import { MIN_PRIORITY } from "./priority";
 import { coverage, type CovItem } from "./coverage";
 
@@ -227,6 +227,48 @@ export async function rebalanceCalendar(site: Site) {
   let moved = 0;
   for (const { kw, date } of out) if (before.get(kw.id) !== date) { await db().from("keywords").update({ scheduled_date: date }).eq("id", kw.id); moved++; }
   return { moved, unavoidable, total: movable.length };
+}
+
+/**
+ * Re-plan every topic that is dated but not written yet (from today on), keeping the same dates.
+ * Topics are redistributed across the blog's columns, and where a column is over-represented, topics from
+ * other columns are pulled in from the unscheduled pool. Topics that lose their slot go back to the pool.
+ */
+export async function respreadCalendar(site: Site, opts: { today?: string } = {}) {
+  const today = validToday(opts.today);
+  if (!site.columns?.length || site.columns.every((c) => !c.clusters.length)) {
+    await sortClustersIntoColumns(site);
+    const fresh = must(await db().from("sites").select("columns").eq("id", site.id).single()) as { columns: Site["columns"] };
+    site = { ...site, columns: fresh.columns };
+  }
+  const colLookup = columnLookup(site);
+  const colOf = (k: Keyword) => colLookup(k.cluster);
+  const arts = must(await db().from("articles").select("keyword_id").eq("site_id", site.id)) as { keyword_id: string | null }[];
+  const written = new Set(arts.map((a) => a.keyword_id).filter(Boolean) as string[]);
+  const sched = must(await db().from("keywords").select("*").eq("site_id", site.id).eq("status", "scheduled").not("scheduled_date", "is", null)) as Keyword[];
+  const movable = sched.filter((k) => !written.has(k.id) && (k.scheduled_date as string) >= today);
+  if (!movable.length) return { moved: 0, swappedIn: 0, returnedToPool: 0, before: {} as Record<string, number>, after: {} as Record<string, number>, total: 0 };
+  const slots = movable.map((k) => k.scheduled_date as string).sort();
+  const mixOf = (list: Keyword[]) => { const m: Record<string, number> = {}; for (const k of list) { const c = colOf(k) ?? "Unsorted"; m[c] = (m[c] ?? 0) + 1; } return m; };
+
+  const extra = must(
+    await db().from("keywords").select("*").eq("site_id", site.id).eq("status", "new").gte("priority", MIN_PRIORITY)
+      .order("priority", { ascending: false }).order("trend_score", { ascending: false }).limit(400),
+  ) as Keyword[];
+  const candidates = (await oneTopicPerIdea(site, [...movable].sort((a, b) => b.priority - a.priority || b.trend_score - a.trend_score).concat(extra))).pool;
+  const fixed = await fixedPlacements(site.id, new Set(movable.map((k) => k.id)), colLookup);
+  const { out, unavoidable } = assign(slots, candidates, fixed, 1, true, colOf);
+
+  const was = new Map(movable.map((k) => [k.id, k.scheduled_date]));
+  const placedIds = new Set(out.map((o) => o.kw.id));
+  let moved = 0, swappedIn = 0;
+  for (const { kw, date } of out) {
+    if (was.has(kw.id)) { if (was.get(kw.id) !== date) { await db().from("keywords").update({ scheduled_date: date }).eq("id", kw.id); moved++; } }
+    else { await db().from("keywords").update({ status: "scheduled", scheduled_date: date }).eq("id", kw.id); swappedIn++; }
+  }
+  const dropped = movable.filter((k) => !placedIds.has(k.id));
+  for (const k of dropped) await db().from("keywords").update({ status: "new", scheduled_date: null }).eq("id", k.id);
+  return { moved, swappedIn, returnedToPool: dropped.length, before: mixOf(movable), after: mixOf(out.map((o) => o.kw)), total: movable.length, unavoidable };
 }
 
 /**

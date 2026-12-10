@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db, must } from "@/lib/db";
 import { WP } from "@/lib/wordpress";
-import { buildCalendar, fillGaps, mineKeywords, rebalanceCalendar } from "@/lib/keywords";
+import { buildCalendar, fillGaps, mineKeywords, rebalanceCalendar, respreadCalendar } from "@/lib/keywords";
 import { syncExistingPosts } from "@/lib/linker";
 import { markCoveredTopics, duplicateGroups } from "@/lib/covered";
 import { mergeSameIdeaTopics, sortClustersIntoColumns } from "@/lib/planning";
@@ -53,6 +53,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
       }
       case "test-seo": return NextResponse.json({ ok: true, ...(await new WP(site).testSeoFields()) });
       case "test-post": return NextResponse.json({ ok: true, ...(await new WP(site).testDraft()) });
+      case "respread-calendar": return NextResponse.json(await respreadCalendar(site, { today: body.today }));
       case "merge-ideas": return NextResponse.json(await mergeSameIdeaTopics(site));
       case "sort-columns": return NextResponse.json(await sortClustersIntoColumns(site));
       case "find-duplicates": return NextResponse.json({ groups: await duplicateGroups(site) });

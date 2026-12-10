@@ -24,6 +24,10 @@ function describe(action: string, d: Record<string, unknown>): Summary {
         : { title: "Couldn't tell", lines: [d.keys && (d.keys as string[]).length ? "WordPress did not answer the read-back request. Try again." : "Set your SEO plugin (Rank Math or Yoast) in the settings first."] };
     case "test-post":
       return { title: "A test draft was created in WordPress", lines: [`Look for "SEO Engine test draft" under Posts, Drafts in your WordPress admin (post number ${d.id})`, "You can delete it from there. Nothing was published."] };
+    case "respread-calendar": {
+      const fmt = (m: Record<string, number>) => Object.entries(m ?? {}).map(([k, v]) => `${k} ${v}`).join(", ") || "none";
+      return num("total") ? { title: `Re-spread ${plural(num("total"), "scheduled topic")} across your columns`, lines: [`Before: ${fmt(d.before as Record<string, number>)}`, `After: ${fmt(d.after as Record<string, number>)}`, `${plural(num("moved"), "topic")} moved to a new day, ${plural(num("swappedIn"), "topic")} pulled in from the pool, ${plural(num("returnedToPool"), "topic")} returned to the pool`, "Dates stay the same. Articles already written are not touched."] } : { title: "Nothing to re-spread", lines: ["There are no scheduled topics waiting to be written."] };
+    }
     case "merge-ideas":
       return num("merged") ? { title: `Merged ${plural(num("merged"), "topic")} that repeat another idea`, lines: [...((d.examples as string[]) ?? []), "Only the best topic for each idea stays in the pool."] } : { title: "Every topic is a different idea", lines: [`Checked ${plural(num("checked"), "topic")}.`] };
     case "sort-columns": {

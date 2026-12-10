@@ -4,6 +4,7 @@ import { generate, parseJson } from "./gemini";
 import type { Site, Keyword } from "./types";
 import { similar, tokens } from "./similarity";
 import { loadCovered, findCovered } from "./covered";
+import { oneTopicPerIdea, columnLookup } from "./planning";
 import { MIN_PRIORITY } from "./priority";
 import { coverage, type CovItem } from "./coverage";
 
@@ -107,14 +108,14 @@ export async function mineKeywords(site: Site, seeds?: string[]) {
 
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(a) - Date.parse(b)) / 864e5);
 
-export interface Placed { date: string; cluster: string | null; tk: Set<string> }
+export interface Placed { date: string; cluster: string | null; tk: Set<string>; column?: string | null }
 
 /**
  * Give each date the best-priority topic that (1) is not the same cluster as a post within `window` days
  * on either side, counting posts already scheduled or written, and (2) is not a near-duplicate of one already placed.
  * If no such topic exists the best remaining one is used and counted as `unavoidable`.
  */
-export function assign(slots: string[], pool: Keyword[], fixed: Placed[], window: number, skipSimilar: boolean) {
+export function assign(slots: string[], pool: Keyword[], fixed: Placed[], window: number, skipSimilar: boolean, colOf?: (k: Keyword) => string | null) {
   const placed = [...fixed];
   const remaining = [...pool];
   const out: { kw: Keyword; date: string }[] = [];
@@ -128,26 +129,37 @@ export function assign(slots: string[], pool: Keyword[], fixed: Placed[], window
     for (const p of [before, after]) if (p?.cluster) near.add(p.cluster); // the posts right before and after this one
     for (const p of dated) if (p.cluster && Math.abs(dayDiff(p.date, date)) <= window) near.add(p.cluster);
     const toks = remaining.map((k) => tokens(k.phrase));
-    let i = remaining.findIndex((k, n) => !tooSimilar(k, toks[n]) && (!k.cluster || !near.has(k.cluster)));
+    const ok = (n: number) => !tooSimilar(remaining[n], toks[n]);
+    const clusterFree = (n: number) => !remaining[n].cluster || !near.has(remaining[n].cluster as string);
+    let i = -1;
+    const cands = remaining.map((_, n) => n).filter((n) => ok(n) && clusterFree(n));
+    if (cands.length && colOf) {
+      // Different column from the posts right before and after, and the column that has had the fewest posts this week.
+      const side = new Set([before, after].filter(Boolean).map((p) => p!.column ?? "?"));
+      const week = dated.filter((p) => Math.abs(dayDiff(p.date, date)) <= 6);
+      const count = (c: string) => week.filter((p) => (p.column ?? "?") === c).length;
+      i = cands.map((n) => { const c = colOf(remaining[n]) ?? "?"; return { n, key: [side.has(c) ? 1 : 0, count(c)] }; })
+        .sort((x, y) => x.key[0] - y.key[0] || x.key[1] - y.key[1] || x.n - y.n)[0].n;
+    } else if (cands.length) i = cands[0];
     if (i < 0) {
-      i = remaining.findIndex((k, n) => !tooSimilar(k, toks[n]));
+      i = remaining.findIndex((_, n) => ok(n));
       if (i >= 0 && remaining[i].cluster) unavoidable++;
     }
     if (i < 0) break;
     const [kw] = remaining.splice(i, 1);
     out.push({ kw, date });
-    placed.push({ date, cluster: kw.cluster, tk: tokens(kw.phrase) });
+    placed.push({ date, cluster: kw.cluster, tk: tokens(kw.phrase), column: colOf ? colOf(kw) : null });
   }
   return { out, unavoidable, leftover: remaining };
 }
 
-async function fixedPlacements(siteId: string, excludeIds: Set<string> = new Set()): Promise<Placed[]> {
+async function fixedPlacements(siteId: string, excludeIds: Set<string> = new Set(), colOf?: (c: string | null) => string | null): Promise<Placed[]> {
   const kws = must(await db().from("keywords").select("id,phrase,cluster,status,scheduled_date").eq("site_id", siteId).in("status", ["scheduled", "drafted", "published"])) as Keyword[];
   const arts = must(await db().from("articles").select("keyword_id,publish_date,status").eq("site_id", siteId).not("publish_date", "is", null).neq("status", "rejected")) as { keyword_id: string | null; publish_date: string }[];
   const byId = new Map(kws.map((k) => [k.id, k]));
   const out: Placed[] = [];
-  for (const k of kws) if (k.scheduled_date && k.status === "scheduled" && !excludeIds.has(k.id)) out.push({ date: k.scheduled_date, cluster: k.cluster, tk: tokens(k.phrase) });
-  for (const a of arts) { const k = a.keyword_id ? byId.get(a.keyword_id) : undefined; if (k) out.push({ date: a.publish_date, cluster: k.cluster, tk: tokens(k.phrase) }); }
+  for (const k of kws) if (k.scheduled_date && k.status === "scheduled" && !excludeIds.has(k.id)) out.push({ date: k.scheduled_date, cluster: k.cluster, tk: tokens(k.phrase), column: colOf?.(k.cluster) ?? null });
+  for (const a of arts) { const k = a.keyword_id ? byId.get(a.keyword_id) : undefined; if (k) out.push({ date: a.publish_date, cluster: k.cluster, tk: tokens(k.phrase), column: colOf?.(k.cluster) ?? null }); }
   // topics already written still count for similarity even without a date
   for (const k of kws) if (k.status !== "scheduled" && !k.scheduled_date) out.push({ date: "1970-01-01", cluster: null, tk: tokens(k.phrase) });
   return out;
@@ -181,7 +193,8 @@ export async function buildCalendar(site: Site, opts: { days?: number; cadence?:
   const today = validToday(opts.today);
   const gap = Math.max(1, Math.round(30 / cadence));
 
-  const fixed = await fixedPlacements(site.id);
+  const colLookup = columnLookup(site); const colOf = site.columns?.length ? (k: Keyword) => colLookup(k.cluster) : undefined;
+  const fixed = await fixedPlacements(site.id, new Set(), colLookup);
   const occupied = fixed.map((f) => f.date).filter((d) => d > "2000-01-01");
   const slots = pickSlots(today, days, gap, occupied);
 
@@ -190,10 +203,12 @@ export async function buildCalendar(site: Site, opts: { days?: number; cadence?:
       .order("priority", { ascending: false }).order("trend_score", { ascending: false }).limit(400),
   ) as Keyword[];
 
-  const { out, unavoidable } = assign(slots, pool, fixed, 1, true);
+  const unique = await oneTopicPerIdea(site, pool); // one topic per idea, none that repeat what the blog has
+  const { out, unavoidable } = assign(slots, unique.pool, fixed, 1, true, colOf);
   for (const { kw, date } of out) await db().from("keywords").update({ status: "scheduled", scheduled_date: date }).eq("id", kw.id);
   const dates = out.map((o) => o.date).sort();
-  return { scheduled: out.length, firstDate: dates[0] ?? null, lastDate: dates[dates.length - 1] ?? null, openDays: slots.length - out.length, unavoidable };
+  const mix: Record<string, number> = {}; for (const o of out) { const c = colLookup(o.kw.cluster) ?? "Unsorted"; mix[c] = (mix[c] ?? 0) + 1; }
+  return { mix, sameIdeaSkipped: unique.dropped.length, scheduled: out.length, firstDate: dates[0] ?? null, lastDate: dates[dates.length - 1] ?? null, openDays: slots.length - out.length, unavoidable };
 }
 
 /** Re-order topics that are scheduled but not written yet so no cluster sits next to itself. Dates stay the same. */
@@ -204,9 +219,10 @@ export async function rebalanceCalendar(site: Site) {
   const movable = sched.filter((k) => !written.has(k.id));
   if (movable.length < 2) return { moved: 0, unavoidable: 0, total: movable.length };
   const slots = movable.map((k) => k.scheduled_date as string).sort();
-  const fixed = await fixedPlacements(site.id, new Set(movable.map((k) => k.id)));
+  const colLookup = columnLookup(site); const colOf = site.columns?.length ? (k: Keyword) => colLookup(k.cluster) : undefined;
+  const fixed = await fixedPlacements(site.id, new Set(movable.map((k) => k.id)), colLookup);
   const pool = [...movable].sort((a, b) => b.priority - a.priority || b.trend_score - a.trend_score);
-  const { out, unavoidable } = assign(slots, pool, fixed, 1, false);
+  const { out, unavoidable } = assign(slots, pool, fixed, 1, false, colOf);
   const before = new Map(movable.map((k) => [k.id, k.scheduled_date]));
   let moved = 0;
   for (const { kw, date } of out) if (before.get(kw.id) !== date) { await db().from("keywords").update({ scheduled_date: date }).eq("id", kw.id); moved++; }
@@ -242,12 +258,14 @@ export async function fillGaps(site: Site, opts: { today?: string } = {}) {
   const gapDates = coverage(today, items).days.filter((d) => d.state === "empty").map((d) => d.date);
 
   // 3. fill them, best priority first, never the same cluster twice in a row
-  const fixed = await fixedPlacements(site.id);
-  const pool = must(
+  const colLookup = columnLookup(site); const colOf = site.columns?.length ? (k: Keyword) => colLookup(k.cluster) : undefined;
+  const fixed = await fixedPlacements(site.id, new Set(), colLookup);
+  const rawPool = must(
     await db().from("keywords").select("*").eq("site_id", site.id).eq("status", "new").gte("priority", MIN_PRIORITY)
       .order("priority", { ascending: false }).order("trend_score", { ascending: false }).limit(400),
   ) as Keyword[];
-  const { out, unavoidable } = assign(gapDates, pool, fixed, 1, true);
+  const pool = (await oneTopicPerIdea(site, rawPool)).pool;
+  const { out, unavoidable } = assign(gapDates, pool, fixed, 1, true, colOf);
   for (const { kw, date } of out) await db().from("keywords").update({ status: "scheduled", scheduled_date: date }).eq("id", kw.id);
 
   const filledDates = new Set(out.map((o) => o.date));

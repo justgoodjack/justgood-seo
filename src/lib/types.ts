@@ -15,6 +15,7 @@ export interface Site {
   gsc_property: string | null;
   seo_plugin: "none" | "yoast" | "rankmath";
   default_category_id: number | null;
+  columns?: { name: string; clusters: string[] }[];
   title_suffix?: string;
   author_facts?: string[];
   link_excludes?: string[];

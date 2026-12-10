@@ -24,6 +24,12 @@ function describe(action: string, d: Record<string, unknown>): Summary {
         : { title: "Couldn't tell", lines: [d.keys && (d.keys as string[]).length ? "WordPress did not answer the read-back request. Try again." : "Set your SEO plugin (Rank Math or Yoast) in the settings first."] };
     case "test-post":
       return { title: "A test draft was created in WordPress", lines: [`Look for "SEO Engine test draft" under Posts, Drafts in your WordPress admin (post number ${d.id})`, "You can delete it from there. Nothing was published."] };
+    case "merge-ideas":
+      return num("merged") ? { title: `Merged ${plural(num("merged"), "topic")} that repeat another idea`, lines: [...((d.examples as string[]) ?? []), "Only the best topic for each idea stays in the pool."] } : { title: "Every topic is a different idea", lines: [`Checked ${plural(num("checked"), "topic")}.`] };
+    case "sort-columns": {
+      const cols = (d.columns as { name: string; clusters: string[] }[]) ?? [];
+      return { title: "Sorted your topics into columns", lines: [...cols.map((c) => `${c.name}: ${plural(c.clusters.length, "cluster")}`), ...(num("unsorted") ? [`${num("unsorted")} clusters did not fit any column and are treated as their own group.`] : [])] };
+    }
     case "find-duplicates": {
       const g = (d.groups as { title: string; status: string }[][]) ?? [];
       return g.length ? { title: `${plural(g.length, "set")} of near-identical articles`, lines: [...g.slice(0, 6).map((x) => `${x.length} versions: ${x.map((y) => `"${y.title}" (${y.status})`).join(" / ")}`), "Keep the best one in each set and delete the others from the Articles list."] } : { title: "No duplicates found", lines: ["No two articles say the same thing."] };
@@ -35,7 +41,7 @@ function describe(action: string, d: Record<string, unknown>): Summary {
     case "mine-keywords":
       return { title: `Found ${plural(num("strong"), "new topic")} at priority 8 or higher`, lines: [...(num("added") > num("strong") ? [`${num("added") - num("strong")} lower-priority ideas were saved but are hidden`] : []), `Looked through ${num("candidates")} Google suggestions`, ...(num("similarSkipped") ? [`Skipped ${num("similarSkipped")} that were too similar to topics you already have`] : [])] };
     case "build-calendar":
-      return num("scheduled") ? { title: `Scheduled ${plural(num("scheduled"), "topic")}`, lines: [`From ${d.firstDate} to ${d.lastDate}, filling the open days`, "No cluster is scheduled next to itself", ...(num("openDays") ? [`${plural(num("openDays"), "day")} left open: only that many priority 8+ topics were available. Find more topics.`] : []), ...(num("unavoidable") ? [`${num("unavoidable")} had to sit next to the same cluster because there wasn't enough variety.`] : [])] } : { title: "Nothing to schedule", lines: [num("openDays") ? "There are open days, but no unscheduled priority 8+ topics left. Find more topics." : "Every day in the next 30 days already has a post at this rhythm."] };
+      return num("scheduled") ? { title: `Scheduled ${plural(num("scheduled"), "topic")}`, lines: [`From ${d.firstDate} to ${d.lastDate}, filling the open days`, ...(d.mix && Object.keys(d.mix as object).length ? [`Mix: ${Object.entries(d.mix as Record<string, number>).map(([k, v]) => `${k} ${v}`).join(", ")}`] : []), ...(num("sameIdeaSkipped") ? [`${plural(num("sameIdeaSkipped"), "topic")} left out because they repeat another idea`] : []), "No cluster is scheduled next to itself", ...(num("openDays") ? [`${plural(num("openDays"), "day")} left open: only that many priority 8+ topics were available. Find more topics.`] : []), ...(num("unavoidable") ? [`${num("unavoidable")} had to sit next to the same cluster because there wasn't enough variety.`] : [])] } : { title: "Nothing to schedule", lines: [num("openDays") ? "There are open days, but no unscheduled priority 8+ topics left. Find more topics." : "Every day in the next 30 days already has a post at this rhythm."] };
     case "assign-categories":
       return num("checked") === 0 ? { title: "Every draft already has a category", lines: [] } : { title: `Picked a category for ${plural(num("assigned"), "draft")}`, lines: [...(num("undecided") ? [`${num("undecided")} couldn't be decided. Open them and choose by hand.`] : []), "You can change any of them on the article."] };
     case "fill-gaps": {

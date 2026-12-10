@@ -4,6 +4,7 @@ import { WP } from "@/lib/wordpress";
 import { buildCalendar, fillGaps, mineKeywords, rebalanceCalendar } from "@/lib/keywords";
 import { syncExistingPosts } from "@/lib/linker";
 import { markCoveredTopics, duplicateGroups } from "@/lib/covered";
+import { mergeSameIdeaTopics, sortClustersIntoColumns } from "@/lib/planning";
 import { deleteArticle, runGeneration, runPublishing, saveCategory } from "@/lib/pipeline";
 import { loadCategories, suggestCategory } from "@/lib/categories";
 import { auditSite } from "@/lib/audit";
@@ -52,6 +53,8 @@ export async function POST(req: NextRequest, { params }: Ctx) {
       }
       case "test-seo": return NextResponse.json({ ok: true, ...(await new WP(site).testSeoFields()) });
       case "test-post": return NextResponse.json({ ok: true, ...(await new WP(site).testDraft()) });
+      case "merge-ideas": return NextResponse.json(await mergeSameIdeaTopics(site));
+      case "sort-columns": return NextResponse.json(await sortClustersIntoColumns(site));
       case "find-duplicates": return NextResponse.json({ groups: await duplicateGroups(site) });
       case "mark-covered": return NextResponse.json(await markCoveredTopics(site));
       case "sync-posts": return NextResponse.json(await syncExistingPosts(site, 40));
@@ -67,13 +70,13 @@ export async function POST(req: NextRequest, { params }: Ctx) {
       case "outreach": return NextResponse.json(await findOutreach(site, 3));
       case "update": {
         const patch: Record<string, unknown> = {};
-        for (const k of ["wp_url", "wp_user", "name", "niche", "voice_prompt", "image_style", "publish_mode", "cadence_per_month", "gsc_property", "seo_plugin", "default_category_id", "seed_topics", "example_urls", "title_suffix", "author_facts", "link_excludes", "min_link_similarity", "disclaimers"]) {
+        for (const k of ["wp_url", "wp_user", "name", "niche", "voice_prompt", "image_style", "publish_mode", "cadence_per_month", "gsc_property", "seo_plugin", "default_category_id", "seed_topics", "example_urls", "title_suffix", "author_facts", "link_excludes", "min_link_similarity", "disclaimers", "columns"]) {
           if (k in body) patch[k] = body[k];
         }
         if (body.wp_app_pass) patch.wp_app_pass_enc = encrypt(body.wp_app_pass);
         let up = await db().from("sites").update(patch).eq("id", id).select("id");
         if (up.error && /column|schema cache/i.test(up.error.message)) { // migration 0004 not run yet: save everything else
-          for (const k of ["title_suffix", "author_facts", "link_excludes", "min_link_similarity", "disclaimers"]) delete patch[k];
+          for (const k of ["title_suffix", "author_facts", "link_excludes", "min_link_similarity", "disclaimers", "columns"]) delete patch[k];
           up = await db().from("sites").update(patch).eq("id", id).select("id");
           must(up);
           return NextResponse.json({ ok: true, warning: "Saved, but the writing and linking rules need the 0004 database update (run supabase/migrations/0004_quality_rules.sql in the Supabase SQL Editor)." });

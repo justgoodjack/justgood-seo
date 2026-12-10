@@ -28,6 +28,7 @@ export function SettingsForm({ site }: { site: Site }) {
       default_category_id: defCat ? Number(defCat) : null,
       title_suffix: String(f.get("title_suffix") || ""), min_link_similarity: Number(f.get("min_link_similarity")) || 0.6,
       link_excludes: lines(String(f.get("link_excludes"))), author_facts: String(f.get("author_facts") || "").split("\n").map((x) => x.trim()).filter(Boolean),
+      columns: lines(String(f.get("columns"))).map((n) => ({ name: n, clusters: (site.columns ?? []).find((c) => c.name === n)?.clusters ?? [] })),
       disclaimers: { general: String(f.get("dis_general") || ""), money: String(f.get("dis_money") || ""), health: String(f.get("dis_health") || "") },
       seed_topics: lines(String(f.get("seed_topics"))), example_urls: lines(String(f.get("example_urls"))),
     };
@@ -73,6 +74,9 @@ export function SettingsForm({ site }: { site: Site }) {
       <p className="muted" style={{ margin: "0 0 6px" }}>These facts are the only first-person experience the writer may use. Nothing else about the author is invented. One fact per line.</p>
       <textarea name="author_facts" rows={8} value={facts} onChange={(e) => setFacts(e.target.value)} />
       <p className="row"><button type="button" className="sm" onClick={() => setFacts(JUSTIN_FACTS.join("\n"))}>Load the Justin Goode profile</button></p>
+      <h3 style={{ marginTop: 26 }}>Columns</h3>
+      <p className="muted" style={{ margin: "0 0 6px" }}>The calendar rotates through these so no two days in a row are the same kind of article. After changing them, press "Sort topics into columns" on the Plan page.</p>
+      <input name="columns" defaultValue={(site.columns?.length ? site.columns.map((c) => c.name) : ["Travel", "Health", "Tech", "Advice"]).join(", ")} />
       <h3 style={{ marginTop: 26 }}>Titles and links</h3>
       <div className="grid2">
         <div><label>Title ending (optional, counts toward Google's 60 character limit)</label><input name="title_suffix" placeholder=" - Just Good" defaultValue={site.title_suffix ?? ""} /><p className="muted" style={{ margin: "6px 0 0" }}>Leave blank to give the whole title to the headline. WordPress or Rank Math may add the site name on its own.</p></div>

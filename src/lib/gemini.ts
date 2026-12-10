@@ -108,3 +108,20 @@ export async function embed(text: string, taskType: "RETRIEVAL_DOCUMENT" | "RETR
   const data = await res.json();
   return data.embedding.values as number[];
 }
+
+/** Many embeddings in few requests (up to 100 per request). */
+export async function embedMany(texts: string[]): Promise<number[][]> {
+  const out: number[][] = [];
+  for (let i = 0; i < texts.length; i += 100) {
+    const chunk = texts.slice(i, i + 100);
+    const res = await fetch(`${BASE}/models/gemini-embedding-001:batchEmbedContents`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": env("GEMINI_API_KEY") },
+      body: JSON.stringify({ requests: chunk.map((t) => ({ model: "models/gemini-embedding-001", content: { parts: [{ text: t.slice(0, 500) }] }, taskType: "SEMANTIC_SIMILARITY", outputDimensionality: 768 })) }),
+    });
+    if (!res.ok) throw new Error(`Gemini batch embed ${res.status}: ${(await res.text()).slice(0, 300)}`);
+    const data = await res.json();
+    for (const e of data.embeddings as { values: number[] }[]) out.push(e.values);
+  }
+  return out;
+}

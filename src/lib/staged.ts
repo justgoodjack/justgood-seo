@@ -32,8 +32,9 @@ ${linkBlock}`;
   return { html: clean(r.text), sources: r.sources };
 }
 
-export async function writeStaged(system: string, context: string, keyword: string, imageStyle: string, linkBlock: string): Promise<StagedResult> {
+export async function writeStaged(system: string, context: string, keyword: string, imageStyle: string, linkBlock: string, afterOutline?: (o: Outline) => Promise<void>): Promise<StagedResult> {
   const o = await planOutline(system, context, keyword, imageStyle);
+  if (afterOutline) await afterOutline(o); // may throw to stop before any section is written
   const results: { html: string; sources: { uri: string; title: string }[] }[] = [];
   for (let i = 0; i < o.sections.length; i += 3) { // three at a time keeps us inside the time limit and the API rate limit
     const batch = await Promise.all(o.sections.slice(i, i + 3).map((_, k) => section(system, context, keyword, o, i + k, linkBlock)));

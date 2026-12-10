@@ -8,7 +8,7 @@ import { loadCategories, suggestCategory } from "./categories";
 import { enforceSeo } from "./seoFix";
 import { fitSeoTitle } from "./titles";
 import { reviseDraft } from "./revise";
-import { loadCovered, findCovered, semanticCovered, type Covered } from "./covered";
+import { loadCovered, findCovered, semanticCovered, alreadyWritten, similarExisting, DuplicateError, type Covered } from "./covered";
 import { generate } from "./gemini";
 import type { Article, Keyword, Site } from "./types";
 
@@ -94,7 +94,12 @@ export async function saveCategory(articleId: string, id: number | null, name: s
 /** Draft one new article for a scheduled keyword (+ featured image uploaded to WP media). */
 export async function generateForKeyword(site: Site, kw: Keyword): Promise<string> {
   const links = await relatedLinks(site.id, kw.phrase, 3, null, { min: site.min_link_similarity ?? 0.6, excludes: site.link_excludes }).catch(() => []);
-  const draft = await writeArticle(site, kw.phrase, links);
+  const already = await alreadyWritten(site, kw.cluster);
+  const draft = await writeArticle(site, kw.phrase, links, already, async (o) => {
+    // After the outline and before any prose: stop if this is another version of something we already have.
+    const hit = await similarExisting(site, `${o.title}. ${o.meta_description} ${o.sections.map((x) => x.h2).join("; ")}`, kw.cluster);
+    if (hit) throw new DuplicateError(hit.title, hit.score);
+  });
 
   // Automatic revise loop: grade the draft, fix only what failed, grade again (max 2 rounds).
   const rev = await reviseDraft({ title: draft.title, slug: draft.slug, metaDesc: draft.metaDesc, html: draft.html }, kw.phrase, site.domain, links.map((l) => l.url), site.author_facts ?? []).catch(() => null);
@@ -257,10 +262,16 @@ export async function runGeneration(opts: { siteId?: string; budgetMs?: number; 
             continue;
           }
           await generateForKeyword(job.site, job.kw);
+          coveredCache.get(job.site.id)?.push({ title: job.kw.phrase, source: "this tool", keywordId: job.kw.id }); // so the next topic in this run sees it
           out.push(`draft:${job.site.name}:${job.kw.phrase}`);
         }
         await logJob("generate", job.site.id, true, job.kw?.phrase ?? job.refresh?.id ?? "");
       } catch (e) {
+        if (e instanceof DuplicateError && job.kw) {
+          await db().from("keywords").update({ status: "skipped", scheduled_date: null }).eq("id", job.kw.id);
+          out.push(`skipped:${job.site.name}:${job.kw.phrase} (would repeat "${e.existing}")`);
+          continue;
+        }
         const msg = (e as Error).message;
         out.push(`ERROR:${job.site.name}:${msg.slice(0, 120)}`);
         await logJob("generate", job.site.id, false, msg);

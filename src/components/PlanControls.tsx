@@ -16,6 +16,7 @@ export function PlanControls({ siteId, cadence, empty }: { siteId: string; caden
   return (
     <div className="row">
       <ActionButton url={`/api/sites/${siteId}/fill-gaps`} label={empty > 0 ? `Fill ${empty} empty day${empty === 1 ? "" : "s"}` : "Check for gaps"} mark={empty > 0} body={() => ({ today: localToday() })} />
+      <ActionButton url={`/api/sites/${siteId}/find-duplicates`} label="Find duplicate articles" />
       <ActionButton url={`/api/sites/${siteId}/mark-covered`} label="Skip topics already covered" />
       <ActionButton url={`/api/sites/${siteId}/rebalance-calendar`} label="Spread clusters apart" />
       <select value={perMonth} onChange={(e) => setPerMonth(Number(e.target.value))} aria-label="Posting rhythm" style={{ width: "auto" }}>

@@ -56,7 +56,7 @@ function parseSections(text: string) {
   return { meta, body: m[2] };
 }
 
-export async function writeArticle(site: Site, keyword: string, links: LinkCandidate[], extraContext = ""): Promise<Draft> {
+export async function writeArticle(site: Site, keyword: string, links: LinkCandidate[], extraContext = "", guard?: (o: { title: string; meta_description: string; sections: { h2: string }[] }) => Promise<void>): Promise<Draft> {
   const voice = site.voice_prompt ? `Brand voice and rules:\n${site.voice_prompt}\n` : "";
   const examples = site.example_urls.length ? `Match the tone of these example posts if you can read them: ${site.example_urls.join(", ")}\n` : "";
   const linkBlock = links.length
@@ -85,9 +85,10 @@ Respond in EXACTLY this format, nothing before or after:
   let meta: Record<string, unknown>, body: string, r: { sources: { uri: string; title: string }[] };
   try {
     const ctx = `Blog: ${site.name} (${site.domain}). Niche: ${site.niche || "general"}.\n${persona}${ymyl}${voice}${examples}${extraContext}`;
-    const st = await writeStaged(SYSTEM, ctx, keyword, site.image_style, linkBlock);
+    const st = await writeStaged(SYSTEM, ctx, keyword, site.image_style, linkBlock, guard);
     meta = st.meta; body = st.body; r = { sources: st.sources };
-  } catch {
+  } catch (e) {
+    if ((e as Error).message.startsWith("DUPLICATE:")) throw e; // a repeat is not a failure to retry as one big call
     const one = await generate({ system: SYSTEM, prompt, grounding: true, temperature: 0.6 });
     ({ meta, body } = parseSections(one.text)); r = one;
   }

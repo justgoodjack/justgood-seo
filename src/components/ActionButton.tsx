@@ -24,6 +24,10 @@ function describe(action: string, d: Record<string, unknown>): Summary {
         : { title: "Couldn't tell", lines: [d.keys && (d.keys as string[]).length ? "WordPress did not answer the read-back request. Try again." : "Set your SEO plugin (Rank Math or Yoast) in the settings first."] };
     case "test-post":
       return { title: "A test draft was created in WordPress", lines: [`Look for "SEO Engine test draft" under Posts, Drafts in your WordPress admin (post number ${d.id})`, "You can delete it from there. Nothing was published."] };
+    case "find-duplicates": {
+      const g = (d.groups as { title: string; status: string }[][]) ?? [];
+      return g.length ? { title: `${plural(g.length, "set")} of near-identical articles`, lines: [...g.slice(0, 6).map((x) => `${x.length} versions: ${x.map((y) => `"${y.title}" (${y.status})`).join(" / ")}`), "Keep the best one in each set and delete the others from the Articles list."] } : { title: "No duplicates found", lines: ["No two articles say the same thing."] };
+    }
     case "mark-covered":
       return num("marked") ? { title: `Skipped ${plural(num("marked"), "topic")} you have already covered`, lines: [...((d.examples as string[]) ?? []), "They will not be written again."] } : { title: "No repeats found", lines: [`Checked ${plural(num("checked"), "unwritten topic")} against your live posts and drafts.`] };
     case "sync-posts":

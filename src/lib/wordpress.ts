@@ -259,6 +259,19 @@ export class WP {
   }
 
   /** All published posts (id, link, title, excerpt) for indexing existing content. */
+  /** Every published post with its word count, to find thin content. */
+  async listWithWordCounts(maxPages = 10) {
+    const out: { id: number; link: string; title: string; words: number; date: string }[] = [];
+    for (let page = 1; page <= maxPages; page++) {
+      const res = await this.req("/wp/v2/posts", {}, `?per_page=50&page=${page}&status=publish&_fields=id,link,title,content,date`);
+      if (res.status === 400) break;
+      const rows = await this.json<{ id: number; link: string; date: string; title: { rendered: string }; content: { rendered: string } }[]>(res);
+      for (const r of rows) out.push({ id: r.id, link: r.link, date: r.date.slice(0, 10), title: strip(r.title.rendered), words: strip(r.content.rendered).split(/\s+/).filter(Boolean).length });
+      if (rows.length < 50) break;
+    }
+    return out;
+  }
+
   async listPublished(maxPages = 10) {
     const out: { id: number; link: string; title: string; excerpt: string }[] = [];
     for (let page = 1; page <= maxPages; page++) {

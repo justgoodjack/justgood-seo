@@ -8,6 +8,9 @@ import { loadCategories, suggestCategory } from "./categories";
 import { enforceSeo } from "./seoFix";
 import { fitSeoTitle } from "./titles";
 import { reviseDraft } from "./revise";
+import { valueCheck, improveValue, valueNote, VALUE_MIN } from "./value";
+import { checkSeo, AUTOPILOT_HARD } from "./seoCheck";
+import { readShape } from "./shapes";
 import { loadCovered, findCovered, semanticCovered, alreadyWritten, similarExisting, DuplicateError, type Covered } from "./covered";
 import { generate } from "./gemini";
 import type { Article, Keyword, Site } from "./types";
@@ -95,23 +98,35 @@ export async function saveCategory(articleId: string, id: number | null, name: s
 export async function generateForKeyword(site: Site, kw: Keyword): Promise<string> {
   const links = await relatedLinks(site.id, kw.phrase, 3, null, { min: site.min_link_similarity ?? 0.6, excludes: site.link_excludes }).catch(() => []);
   const already = await alreadyWritten(site, kw.cluster);
+  const recent = ((await db().from("articles").select("html_body").eq("site_id", site.id).eq("kind", "new").order("created_at", { ascending: false }).limit(4)).data ?? []) as { html_body: string }[];
   const draft = await writeArticle(site, kw.phrase, links, already, async (o) => {
     // After the outline and before any prose: stop if this is another version of something we already have.
     const hit = await similarExisting(site, `${o.title}. ${o.meta_description} ${o.sections.map((x) => x.h2).join("; ")}`, kw.cluster);
     if (hit) throw new DuplicateError(hit.title, hit.score);
-  });
+  }, { recentShapes: recent.map((r) => readShape(r.html_body ?? "")) });
 
   // Automatic revise loop: grade the draft, fix only what failed, grade again (max 2 rounds).
   const rev = await reviseDraft({ title: draft.title, slug: draft.slug, metaDesc: draft.metaDesc, html: draft.html }, kw.phrase, site.domain, links.map((l) => l.url), site.author_facts ?? []).catch(() => null);
   if (rev) draft.html = rev.html;
-  const attention = (rev?.remaining ?? []).filter((c) => c.weight >= 3).map((c) => c.label);
+  // Value check: would a reader learn something the top results do not already say? One targeted rewrite if not.
+  let value = await valueCheck(kw.phrase, draft.html);
+  if (value && value.score < VALUE_MIN && value.issues.length) {
+    const better = await improveValue(kw.phrase, draft.html, value.issues);
+    const again = better ? await valueCheck(kw.phrase, better) : null;
+    if (better && again && again.score > value.score) { draft.html = better; value = again; }
+  }
+  const attention = (rev?.remaining ?? []).filter((c) => c.weight >= 3 && c.id !== "take").map((c) => c.label);
+  if (value && value.score < VALUE_MIN) attention.push(`low value score ${value.score}/10`);
   draft.html = await fillInlineImages(site, draft.html, draft.title, draft.slug || slugify(kw.phrase));
   draft.html = enforceSeo({ title: draft.title, slug: draft.slug, metaDesc: draft.metaDesc, html: draft.html }, kw.phrase).html; // image text now exists, so make sure it carries the keyword
   const img = await attachImage(site, draft.title, draft.imagePrompt, draft.slug || slugify(kw.phrase));
   const mediaId = img?.id ?? null;
   const imgUrl = img?.url ?? null;
 
-  const status = site.publish_mode === "autopilot" ? "approved" : "pending_review";
+  // Autopilot only approves what is honest and valuable; anything else waits for a person.
+  const finalQa = checkSeo({ keyword: kw.phrase, title: draft.title, slug: draft.slug, metaDesc: draft.metaDesc, html: draft.html, domain: site.domain, facts: site.author_facts ?? [] });
+  const honest = !finalQa.checks.some((c) => !c.ok && AUTOPILOT_HARD.has(c.id));
+  const status = site.publish_mode === "autopilot" && honest && (!value || value.score >= VALUE_MIN) ? "approved" : "pending_review";
   const row = must(
     await db().from("articles").insert({
       site_id: site.id,
@@ -127,7 +142,7 @@ export async function generateForKeyword(site: Site, kw: Keyword): Promise<strin
       status,
       publish_date: kw.scheduled_date ?? addDays(todayUTC(), 1),
       sources: draft.sources.slice(0, 15),
-      notes: attention.length ? `Needs attention: ${attention.join("; ")}.` : null,
+      notes: [value ? valueNote(value) : "", attention.length ? `Needs attention: ${attention.join("; ")}.` : ""].filter(Boolean).join(" ") || null,
     }).select("id").single(),
   ) as { id: string };
   await db().from("keywords").update({ status: "drafted" }).eq("id", kw.id);

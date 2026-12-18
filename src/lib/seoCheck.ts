@@ -4,6 +4,7 @@
 import { tokens } from "./similarity";
 import { lintHtml } from "./lint";
 import { isRawKeyword } from "./titles";
+import { getTake } from "./take";
 
 export interface SeoInput { facts?: string[]; keyword: string; title: string; slug: string; metaDesc: string; html: string; domain?: string }
 export interface Check { id: string; group: "seo" | "geo" | "quality"; label: string; ok: boolean; detail: string; weight: number }
@@ -91,6 +92,8 @@ export function checkSeo(i: SeoInput): SeoResult {
   add("title-real", "quality", "Title is a real headline, not the bare keyword", !isRawKeyword(i.title, i.keyword), "Write a headline a person would click.", 2);
   add("slug-words", "quality", "Web address is 3 to 5 words", i.slug.split("-").filter(Boolean).length >= 3 && i.slug.split("-").filter(Boolean).length <= 5, `The web address ending has ${i.slug.split("-").filter(Boolean).length} words.`, 1);
   add("links-cap", "quality", "No more than 3 internal links", internal <= 3, `${internal} internal links. Forced links hurt more than they help.`, 1);
+  const take = getTake(i.html);
+  add("take", "quality", "Includes your own take", take.length >= 40, take ? "Your take is in the article." : "Add 2 or 3 sentences from your real experience. This is what makes the page yours and not a rewrite of other sites.", 3);
   for (const [id, label] of [["invented", "No invented personal experience"], ["feedback", "No invented reader feedback"], ["credential", "No false credentials"], ["absolute", "No absolute or guaranteed claims"]] as const) {
     const hit = lint.filter((f) => f.id === id);
     add(id, "quality", label, hit.length === 0, hit.length ? `Found: "${hit[0].detail}"` : "None found.", 3);
@@ -100,3 +103,8 @@ export function checkSeo(i: SeoInput): SeoResult {
   const seo = score("seo"), geo = score("geo"), quality = score("quality");
   return { seo, geo, quality, total: Math.round((seo * 2 + geo + quality) / 4), checks, words };
 }
+
+/** Checks that must pass before an article is approved (the editor offers "Approve anyway"). */
+export const HARD_CHECKS = new Set(["invented", "feedback", "credential", "absolute", "take"]);
+/** Same, for autopilot: a person is not there to write a take, so only honesty checks block it. */
+export const AUTOPILOT_HARD = new Set(["invented", "feedback", "credential", "absolute"]);

@@ -64,7 +64,7 @@ export default async function ArticlePage({ params, searchParams }: { params: Pr
       ) : (
         <>
           <FeaturedCard articleId={a.id} title={a.title} url={a.featured_img_url} />
-          <ArticleEditor a={a} siteId={id} queueHref={queueHref} listHref={base} nextHref={nextHref} queueCount={queue.length} focusKeyword={focusKeyword} domain={site.domain} />
+          <ArticleEditor a={a} siteId={id} queueHref={queueHref} listHref={base} nextHref={nextHref} queueCount={queue.length} focusKeyword={focusKeyword} domain={site.domain} facts={site.author_facts ?? []} />
           {a.sources?.length > 0 && (
             <details className="card" style={{ marginTop: 16 }}>
               <summary style={{ cursor: "pointer", fontWeight: 700 }}>Research sources ({a.sources.length})</summary>

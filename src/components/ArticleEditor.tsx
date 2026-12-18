@@ -1,10 +1,13 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Article } from "@/lib/types";
 import { PhotoDialog, type Picked } from "./PhotoDialog";
 import { SeoPanel } from "./SeoPanel";
+import { checkSeo, HARD_CHECKS } from "@/lib/seoCheck";
+import { getTake, setTake } from "@/lib/take";
+import { parseValueNote } from "@/lib/value";
 
 const TOOLS: ({ label: string; cmd: string; val?: string; title: string } | "sep")[] = [
   { label: "B", cmd: "bold", title: "Bold" },
@@ -22,12 +25,14 @@ const TOOLS: ({ label: string; cmd: string; val?: string; title: string } | "sep
   { label: "Redo", cmd: "redo", title: "Redo" },
 ];
 
-export function ArticleEditor({ a, siteId, queueHref, listHref, nextHref, queueCount, focusKeyword, domain }: { a: Article; siteId: string; queueHref: string; listHref: string; nextHref: string; queueCount: number; focusKeyword: string; domain: string }) {
+export function ArticleEditor({ a, siteId, queueHref, listHref, nextHref, queueCount, focusKeyword, domain, facts = [] }: { a: Article; siteId: string; queueHref: string; listHref: string; nextHref: string; queueCount: number; focusKeyword: string; domain: string; facts?: string[] }) {
   const [t, setT] = useState(a.title);
   const [slug, setSlug] = useState(a.slug);
   const [meta, setMeta] = useState(a.meta_desc);
   const [st, setSt] = useState(a.seo_title ?? "");
   const [html, setHtml] = useState(a.html_body);
+  const [takeText, setTakeText] = useState(getTake(a.html_body));
+  const applyTake = (v: string) => { setTakeText(v); const next = setTake(html, v); setHtml(next); if (body.current) body.current.innerHTML = next; };
   const [date, setDate] = useState(a.publish_date ?? "");
   const [msg, setMsg] = useState("");
   const [liveLink, setLiveLink] = useState("");
@@ -43,6 +48,9 @@ export function ArticleEditor({ a, siteId, queueHref, listHref, nextHref, queueC
       .then((r) => r.json()).then((j) => setCats(j.categories ?? [])).catch(() => setCats([]));
   }, [siteId]);
   const body = useRef<HTMLDivElement>(null);
+  const hardFails = useMemo(() => checkSeo({ keyword: focusKeyword, title: t, slug, metaDesc: meta, html, domain, facts }).checks.filter((c) => !c.ok && HARD_CHECKS.has(c.id)), [focusKeyword, t, slug, meta, html, domain, facts]);
+  const confirmHard = () => hardFails.length === 0 || window.confirm(`These checks are failing:\n\n- ${hardFails.map((c) => c.label).join("\n- ")}\n\nApprove anyway?`);
+  const value = parseValueNote(a.notes);
   const savedRange = useRef<Range | null>(null);
   const [dlg, setDlg] = useState<null | { mode: "replace"; index: number } | { mode: "insert" }>(null);
   // Built after the page loads: the server cannot parse the article HTML, so doing it during render would not match.
@@ -185,7 +193,14 @@ export function ArticleEditor({ a, siteId, queueHref, listHref, nextHref, queueC
         )}
       </div>
 
-      <div style={{ marginTop: 16 }}><SeoPanel keyword={focusKeyword} title={t} slug={slug} meta={meta} html={html} domain={domain} /></div>
+      <div className="card formcard" style={{ marginTop: 16 }}>
+        <p className="railtitle">Your real take</p>
+        <p className="muted" style={{ margin: "0 0 6px" }}>Two or three sentences from your own experience: what you actually do, got wrong, or think about this topic. It appears as a pull-quote near the top. Only write what is true. This is what makes the page yours and not a rewrite of other sites.</p>
+        <textarea rows={3} value={takeText} onChange={(e) => applyTake(e.target.value)} placeholder="For example: the first time I flew Incheon to Kuala Lumpur on a budget carrier, I..." />
+        {value && <p className="muted" style={{ margin: "8px 0 0" }}>Value check: <strong>{value.score}/10</strong>{value.issues.length ? `. To improve: ${value.issues.join("; ")}` : ""}</p>}
+      </div>
+
+      <div style={{ marginTop: 16 }}><SeoPanel keyword={focusKeyword} title={t} slug={slug} meta={meta} html={html} domain={domain} facts={facts} /></div>
 
       <div className="card formcard" style={{ marginTop: 16 }}>
         <p className="railtitle">Publishing details</p>
@@ -226,7 +241,7 @@ export function ArticleEditor({ a, siteId, queueHref, listHref, nextHref, queueC
       <div className="actionbar">
         <Link href={queueHref} className="btn">← Review queue{queueCount ? ` (${queueCount})` : ""}</Link>
         <button disabled={busy} onClick={() => patch()}>{dirty ? "Save changes" : "Saved"}</button>
-        {a.status !== "approved" && a.status !== "published" && <button className="green" disabled={busy} onClick={async () => { if (await patch({ status: "approved" })) go(nextHref, `Approved "${short(t)}"${date ? ` for ${new Date(date + "T00:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric" })}` : ""}. ${date && date > new Date().toISOString().slice(0, 10) ? "It publishes automatically on that day." : "It publishes at the next nightly run, or use Publish now."}`); }}>Approve{date ? ` for ${new Date(date + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""}</button>}
+        {a.status !== "approved" && a.status !== "published" && <button className="green" disabled={busy} onClick={async () => { if (!confirmHard()) return; if (await patch({ status: "approved" })) go(nextHref, `Approved "${short(t)}"${date ? ` for ${new Date(date + "T00:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric" })}` : ""}. ${date && date > new Date().toISOString().slice(0, 10) ? "It publishes automatically on that day." : "It publishes at the next nightly run, or use Publish now."}`); }}>Approve{date ? ` for ${new Date(date + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""}</button>}
         {a.status === "approved" && <button className="mark" disabled={busy} onClick={() => patch({ status: "pending_review" })}>Disapprove</button>}
         {a.status === "rejected" && <button disabled={busy} onClick={() => patch({ status: "pending_review" })}>Restore to review</button>}
         {a.status !== "published" && a.status !== "rejected" && <button className="danger" disabled={busy} onClick={async () => { if (await patch({ status: "rejected" })) go(nextHref, `Rejected "${short(t)}". It is out of the review queue.`); }}>Reject</button>}

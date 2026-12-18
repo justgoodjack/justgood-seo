@@ -4,6 +4,8 @@ import { lintHtml, type LintFinding } from "./lint";
 import { validateLinks } from "./linkRules";
 import { fitSeoTitle, slugFromTitle, isRawKeyword, fitMeta } from "./titles";
 import { JUSTIN_VOICE, DEFAULT_DISCLAIMERS } from "./persona";
+import { pickFacts, stripUnsupportedExperience } from "./experience";
+import { pickShape, shapeMarker } from "./shapes";
 import { writeStaged } from "./staged";
 import { findYouTubeVideo } from "./media";
 import type { LinkCandidate } from "./linker";
@@ -24,7 +26,7 @@ export interface Draft {
 const SYSTEM = `You are a senior SEO editor writing for a real blog. Write original, accurate, genuinely useful articles for humans first.
 Hard rules:
 - Ground every factual claim with Google Search. Never invent statistics, studies, quotes, prices, or product details. If you cannot verify something, leave it out.
-- GEO structure: open every H2 section with a direct, self-contained 2-sentence answer, then expand. Include at least one HTML comparison <table> where it fits. End with a visible FAQ section (H2 "Frequently Asked Questions", each question an H3 with a short answer).
+- Structure: open every H2 section with a direct, self-contained 2-sentence answer, then expand. Follow the STRUCTURE instruction you are given for tables and FAQ; do not add them when it says not to.
 - Cite primary sources inline with <a href> links to the real source pages you found. Link text must be descriptive.
 - Output clean semantic HTML only for the body: h2, h3, p, ul, ol, li, table, strong, em, a, blockquote. No h1, no <html>/<body>, no inline styles, no scripts, no markdown.
 - Insert exactly 2 image placeholders as HTML comments in the form <!--IMG: short concrete visual description, no text in image--> directly after the opening answer of two different H2 sections. Never write <img> tags yourself. Descriptions must describe a scene with no writing in it (no signs, placards, posters, books, screens, labels) and must not repeat the article title.
@@ -35,7 +37,8 @@ Hard rules:
   * Link to at least 2 trusted outside sources (government, research, major publications) inside the text, plus the internal links you are given.
 - Readability rules: paragraphs of 2 to 4 sentences (under 90 words), sentences mostly under 20 words, active voice, plain words, short lists where they help.
 - No filler intros ("In today's fast-paced world"), no AI-sounding clichés, no em dashes.
-- Honesty: you are writing as a named author. Use first-person experience ONLY from the AUTHOR FACTS you are given, and only lightly. Never invent meetings, interviews, reader emails, clients, or results. Never claim to be a doctor, trainer, financial adviser, accountant or lawyer. Use hedged language for health and money ("may", "often", "for many people"), never "guaranteed" or "cures".
+- Value: every section must contain something a reader cannot get from the first page of search results: a specific number, a named example, a concrete step, a trade-off, or a clear opinion with a reason. Cut generic advice and filler. Prefer "you" over "I".
+- Honesty: you are writing as a named author. Use first-person experience ONLY from the AUTHOR FACTS you are given, and only lightly. Never invent personal stories, meetings, interviews, tests, purchases, apartments, jobs, reader emails, clients, or results; if it is not in the AUTHOR FACTS you were given, you did not live it. Never claim to be a doctor, trainer, financial adviser, accountant or lawyer. Use hedged language for health and money ("may", "often", "for many people"), never "guaranteed" or "cures".
 - Internal links: never claim a past relationship with the linked post ("as we covered before"). Link each URL at most once.`;
 
 function stripUnsafe(html: string): string {
@@ -56,14 +59,16 @@ function parseSections(text: string) {
   return { meta, body: m[2] };
 }
 
-export async function writeArticle(site: Site, keyword: string, links: LinkCandidate[], extraContext = "", guard?: (o: { title: string; meta_description: string; sections: { h2: string }[] }) => Promise<void>): Promise<Draft> {
+export async function writeArticle(site: Site, keyword: string, links: LinkCandidate[], extraContext = "", guard?: (o: { title: string; meta_description: string; sections: { h2: string }[] }) => Promise<void>, opts: { recentShapes?: (string | null)[] } = {}): Promise<Draft> {
   const voice = site.voice_prompt ? `Brand voice and rules:\n${site.voice_prompt}\n` : "";
   const examples = site.example_urls.length ? `Match the tone of these example posts if you can read them: ${site.example_urls.join(", ")}\n` : "";
   const linkBlock = links.length
     ? `You MAY link up to ${links.length} of these internal posts, only where the link genuinely helps the reader and fits the sentence. Linking none is better than a forced link. Use descriptive anchor text, each URL once, these exact URLs and no other internal URLs:\n${links.map((l) => `- ${l.url} (${l.title})`).join("\n")}\n`
     : "Do not add any internal links.\n";
   const facts = (site.author_facts ?? []).filter(Boolean);
-  const persona = facts.length ? `${JUSTIN_VOICE}\nAUTHOR FACTS (the only first-person experience you may use; use at most one or two per article, never all):\n${facts.map((f) => `- ${f}`).join("\n")}\n` : "";
+  const shape = pickShape(keyword, opts.recentShapes);
+  const chosen = pickFacts(facts, keyword);
+  const persona = facts.length ? `${JUSTIN_VOICE}\nAUTHOR FACTS you may draw on (the ONLY first-person experience allowed; mention at most one, in one or two sentences, and only if it fits naturally; otherwise write without any "I"):\n${chosen.map((f) => `- ${f}`).join("\n")}\nSTRUCTURE: ${shape.instruction}\n` : `STRUCTURE: ${shape.instruction}\n`;
   const dis = { ...DEFAULT_DISCLAIMERS, ...(site.disclaimers ?? {}) };
   const isMoney = /\b(money|cost|price|budget|invest|tax|insur|loan|salary|income|save|fee)\b/i.test(keyword);
   const isHealth = /\b(health|fitness|workout|exercise|injur|diet|nutrition|sleep|pain|recovery|medical)\b/i.test(keyword);
@@ -85,7 +90,7 @@ Respond in EXACTLY this format, nothing before or after:
   let meta: Record<string, unknown>, body: string, r: { sources: { uri: string; title: string }[] };
   try {
     const ctx = `Blog: ${site.name} (${site.domain}). Niche: ${site.niche || "general"}.\n${persona}${ymyl}${voice}${examples}${extraContext}`;
-    const st = await writeStaged(SYSTEM, ctx, keyword, site.image_style, linkBlock, guard);
+    const st = await writeStaged(SYSTEM, ctx, keyword, site.image_style, linkBlock, guard, shape);
     meta = st.meta; body = st.body; r = { sources: st.sources };
   } catch (e) {
     if ((e as Error).message.startsWith("DUPLICATE:")) throw e; // a repeat is not a failure to retry as one big call
@@ -119,7 +124,10 @@ Respond in EXACTLY this format, nothing before or after:
   const metaFit = fitMeta(String(meta.meta_description ?? ""), keyword);
   const fixed = enforceSeo({ title, slug, metaDesc: metaFit.text, html }, keyword);
   const linked = validateLinks(fixed.html, links.map((l) => l.url), site.domain, 3);
-  const linted = lintHtml(linked.html, site.author_facts ?? []);
+  const stripped = stripUnsupportedExperience(linked.html, facts); // delete invented personal stories outright
+  const linted = lintHtml(stripped.html, facts);
+  for (const s of stripped.removed) linted.findings.push({ id: "invented", label: "Removed an unsupported personal claim", detail: s.slice(0, 140), fixed: true });
+  linted.html = `${shapeMarker(shape.id)}\n${linted.html}`;
   const note = [isMoney ? dis.money : "", isHealth ? dis.health : ""].filter(Boolean).join(" ");
   if (note) linted.html += `\n<p class="jg-disclaimer"><em>${note}</em></p>`;
 

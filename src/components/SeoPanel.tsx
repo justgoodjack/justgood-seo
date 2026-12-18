@@ -5,9 +5,9 @@ import { checkSeo } from "@/lib/seoCheck";
 export const scoreClass = (n: number) => (n >= 80 ? "ok" : n >= 60 ? "warn" : "bad");
 
 /** Live SEO and AI-readiness checklist. Recalculates as you type. */
-export function SeoPanel({ keyword, title, slug, meta, html, domain }: { keyword: string; title: string; slug: string; meta: string; html: string; domain: string }) {
+export function SeoPanel({ keyword, title, slug, meta, html, domain, facts = [] }: { keyword: string; title: string; slug: string; meta: string; html: string; domain: string; facts?: string[] }) {
   const [showAll, setShowAll] = useState(false);
-  const r = useMemo(() => checkSeo({ keyword, title, slug, metaDesc: meta, html, domain }), [keyword, title, slug, meta, html, domain]);
+  const r = useMemo(() => checkSeo({ keyword, title, slug, metaDesc: meta, html, domain, facts }), [keyword, title, slug, meta, html, domain, facts]);
   const failing = r.checks.filter((c) => !c.ok).sort((a, b) => b.weight - a.weight);
   const passing = r.checks.filter((c) => c.ok);
   const Group = ({ g, label }: { g: "seo" | "geo" | "quality"; label: string }) => {

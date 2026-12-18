@@ -48,10 +48,16 @@ export function enforceSeo(d: Fixable, keyword: string): Fixable {
 
   // First image gets a description that includes the keyword; any image without one gets a plain description.
   let n = 0;
-  out.html = out.html.replace(/<img\b[^>]*>/gi, (tag) => {
+  out.html = out.html.replace(/<img\b[^>]*>/gi, (tag, offset: number) => {
     n++;
     const m = tag.match(/\balt=(["'])([^"']*)\1/i);
-    const alt = m ? m[2].trim() : "";
+    let alt = m ? m[2].trim() : "";
+    // A one or two word description ("clock", "confused") is useless: describe the image by the section it sits in.
+    if (alt.split(/\s+/).filter(Boolean).length < 3) {
+      const before = [...out.html.slice(0, offset).matchAll(/<h[23][^>]*>([\s\S]*?)<\/h[23]>/gi)].pop();
+      const h = before ? before[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() : "";
+      alt = h ? `${alt ? alt + ": " : ""}${h}`.slice(0, 125) : alt;
+    }
     const wanted = alt || cap(kw);
     if (m) return tag.replace(m[0], `alt="${wanted.replace(/"/g, "&quot;")}"`);
     return tag.replace(/<img\b/i, `<img alt="${wanted.replace(/"/g, "&quot;")}"`);

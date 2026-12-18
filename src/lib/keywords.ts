@@ -43,6 +43,7 @@ async function classify(site: Site, phrases: string[]): Promise<Classified[]> {
 Classify each candidate keyword for a content calendar. Return a JSON array of objects:
 {"phrase": exact input, "cluster": short topic cluster name (3 words max, reuse names across related phrases), "intent": one of informational|commercial|transactional|navigational, "priority": integer 1-10}
 Priority 10 = best blog-post opportunity for this niche (clear informational or commercial-investigation intent, specific, winnable by a new small site). Priority 1 = off-topic, navigational, brand-specific, or not worth a post.
+${(site.author_facts ?? []).length ? `The author's real experience (a topic that lets him add something no other site has is worth MORE; a generic topic that Mayo Clinic, Healthline or big publishers already cover well, with nothing personal to add, is worth LESS, usually 6 or below):\n${(site.author_facts ?? []).slice(0, 12).map((f) => "- " + f).join("\n")}\n` : ""}
 Candidates:
 ${phrases.map((p) => "- " + p).join("\n")}`;
   const r = await generate({ prompt, json: true, temperature: 0.2 });

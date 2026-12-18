@@ -28,6 +28,10 @@ function describe(action: string, d: Record<string, unknown>): Summary {
       const fmt = (m: Record<string, number>) => Object.entries(m ?? {}).map(([k, v]) => `${k} ${v}`).join(", ") || "none";
       return num("total") ? { title: `Re-spread ${plural(num("total"), "scheduled topic")} across your columns`, lines: [`Before: ${fmt(d.before as Record<string, number>)}`, `After: ${fmt(d.after as Record<string, number>)}`, `${plural(num("moved"), "topic")} moved to a new day, ${plural(num("swappedIn"), "topic")} pulled in from the pool, ${plural(num("returnedToPool"), "topic")} returned to the pool`, "Dates stay the same. Articles already written are not touched."] } : { title: "Nothing to re-spread", lines: ["There are no scheduled topics waiting to be written."] };
     }
+    case "thin-posts": {
+      const ps = (d.posts as { title: string; words: number }[]) ?? [];
+      return num("thin") ? { title: `${plural(num("thin"), "thin post")} (${num("thinShare")}% of your ${num("total")} posts)`, lines: [...ps.slice(0, 8).map((p) => `${p.words} words: ${p.title}`), num("queued") ? `${plural(num("queued"), "post")} queued for a full rewrite. Find them in Articles after the next run.` : "Press \"Queue thin posts for rewrite\" to have each one rewritten as a full article for you to review."] } : { title: "No thin posts", lines: [`All ${num("total")} posts have 800+ words.`] };
+    }
     case "merge-ideas":
       return num("merged") ? { title: `Merged ${plural(num("merged"), "topic")} that repeat another idea`, lines: [...((d.examples as string[]) ?? []), "Only the best topic for each idea stays in the pool."] } : { title: "Every topic is a different idea", lines: [`Checked ${plural(num("checked"), "topic")}.`] };
     case "sort-columns": {

@@ -4,6 +4,8 @@ import { ActionButton } from "./ActionButton";
 
 const RHYTHMS = [
   { perMonth: 30, label: "Every day" },
+  { perMonth: 17, label: "Four a week (recommended)" },
+  { perMonth: 13, label: "Three a week" },
   { perMonth: 15, label: "Every other day" },
   { perMonth: 8, label: "Twice a week" },
   { perMonth: 4, label: "Once a week" },
@@ -16,6 +18,8 @@ export function PlanControls({ siteId, cadence, empty }: { siteId: string; caden
   return (
     <div className="row">
       <ActionButton url={`/api/sites/${siteId}/fill-gaps`} label={empty > 0 ? `Fill ${empty} empty day${empty === 1 ? "" : "s"}` : "Check for gaps"} mark={empty > 0} body={() => ({ today: localToday() })} />
+      <ActionButton url={`/api/sites/${siteId}/thin-posts`} label="Find thin posts" />
+      <ActionButton url={`/api/sites/${siteId}/thin-posts`} label="Queue thin posts for rewrite" body={() => ({ queue: true })} />
       <ActionButton url={`/api/sites/${siteId}/respread-calendar`} label="Re-spread across columns" body={() => ({ today: localToday() })} />
       <ActionButton url={`/api/sites/${siteId}/sort-columns`} label="Sort topics into columns" />
       <ActionButton url={`/api/sites/${siteId}/merge-ideas`} label="Merge same-idea topics" />

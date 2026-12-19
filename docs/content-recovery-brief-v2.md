@@ -1,3 +1,7 @@
+> **VERSION 2 (2026-12-19).** This replaces the earlier version of this brief.
+> **What is new in V2:** Task H (section 5, near the top of the task list): write next week's four articles by hand, not with the engine, as drafts ready to schedule. Also: Task E now says not to use the engine for those four articles, and the "Work in this order" line now starts with Task H.
+> If you do not see "Task H (do this first)" in section 5, you are reading an old copy.
+
 # Just Good (justgoodworld.com): content recovery brief
 
 Read this whole document before doing anything. It is written for a session that has none of the earlier conversation. Date of this brief: 2026-12-19.

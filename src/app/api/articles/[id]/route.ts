@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db, must } from "@/lib/db";
 import { deleteArticle } from "@/lib/pipeline";
+import { runGate, gateSummary } from "@/lib/gate";
+import { mergeProvenance } from "@/lib/provenance";
+import { getTake } from "@/lib/take";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -12,6 +15,16 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   if ("featured_img_url" in b) { patch.featured_img_url = b.featured_img_url ?? null; patch.featured_media_id = b.featured_media_id ?? null; }
   if (b.status && ["pending_review", "approved", "rejected"].includes(b.status)) patch.status = b.status;
   try {
+    if (patch.status === "approved") {
+      // Hard gate, enforced here and not only in the browser. There is no override.
+      const cur = must(await db().from("articles").select("*").eq("id", id).single()) as { site_id: string; keyword_id: string | null; title: string; slug: string; html_body: string; meta_desc: string; seo_title: string | null };
+      const site = must(await db().from("sites").select("domain,author_facts").eq("id", cur.site_id).single()) as { domain: string; author_facts: string[] | null };
+      const kw = cur.keyword_id ? ((await db().from("keywords").select("phrase").eq("id", cur.keyword_id).single()).data as { phrase: string } | null) : null;
+      const next = { ...cur, ...patch } as typeof cur;
+      const g = runGate({ title: next.title, slug: next.slug, metaDesc: next.meta_desc, html: next.html_body, seoTitle: next.seo_title }, { keyword: kw?.phrase, domain: site.domain, facts: site.author_facts ?? [] });
+      if (!g.ok) return NextResponse.json({ error: `Blocked, not approved: ${gateSummary(g)}`, critical: g.critical, polish: g.polish }, { status: 422 });
+      await mergeProvenance(id, { approved_at: new Date().toISOString(), approved_by: "owner (dashboard)", gate: { critical: 0, polish: g.polish.length }, take: getTake(next.html_body), take_chars: getTake(next.html_body).length });
+    }
     must(await db().from("articles").update(patch).eq("id", id).select("id"));
     if ("seo_title" in b) await db().from("articles").update({ seo_title: b.seo_title || null }).eq("id", id); // needs migration 0004; ignored until then
     if ("category_id" in b) {

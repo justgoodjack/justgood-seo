@@ -31,7 +31,7 @@ export default function NewSite() {
           <h2>Publishing</h2>
           <div className="grid2" style={{ marginTop: 14 }}>
             <div><label>Posts per month</label><input name="cadence_per_month" type="number" defaultValue={12} min={1} max={90} /></div>
-            <div><label>Publish mode</label><select name="publish_mode"><option value="batch_preview">Batch preview (recommended)</option><option value="autopilot">Autopilot</option></select></div>
+            <div><label>Publish mode</label><select name="publish_mode"><option value="batch_preview">Batch preview (you approve every article)</option></select></div>
             <div><label>SEO plugin</label><select name="seo_plugin"><option value="none">None / not sure</option><option value="yoast">Yoast</option><option value="rankmath">Rank Math</option></select></div>
             <div><label>Search Console property (optional)</label><input name="gsc_property" placeholder="sc-domain:example.com" /></div>
           </div>

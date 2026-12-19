@@ -1,0 +1,174 @@
+{
+ "taken": "2026-12-19",
+ "restore": "Original content is in wordpress-content-before-cleanup.json (same folder). WordPress also keeps a revision for every edited post: Edit post > Revisions. To republish a draft: set status to publish.",
+ "changes": [
+  {
+   "id": 55,
+   "old_title": "Jet Lag, Handled: A Simple Plan for Long-Haul Flights",
+   "new_title": "Jet Lag, Handled: A Simple Plan for Long-Haul Flights",
+   "old_status": "publish",
+   "new_status": "publish",
+   "removed_or_changed": "links to unpublished posts removed; Keep reading rebuilt"
+  },
+  {
+   "id": 65,
+   "old_title": "The Case for Traveling in Shoulder Season",
+   "new_title": "The Case for Traveling in Shoulder Season",
+   "old_status": "publish",
+   "new_status": "publish",
+   "removed_or_changed": "Keep reading added"
+  },
+  {
+   "id": 73,
+   "old_title": "How to Pack for Two Weeks in One Carry-On",
+   "new_title": "How to Pack for Two Weeks in One Carry-On",
+   "old_status": "publish",
+   "new_status": "publish",
+   "removed_or_changed": "Keep reading added"
+  },
+  {
+   "id": 57,
+   "old_title": "The 10-Minute Walk After Meals",
+   "new_title": "The 10-Minute Walk After Meals",
+   "old_status": "publish",
+   "new_status": "draft",
+   "removed_or_changed": "unpublished to draft, content unchanged"
+  },
+  {
+   "id": 59,
+   "old_title": "How to Make Friends as an Adult",
+   "new_title": "How to Make Friends as an Adult",
+   "old_status": "publish",
+   "new_status": "draft",
+   "removed_or_changed": "unpublished to draft, content unchanged"
+  },
+  {
+   "id": 61,
+   "old_title": "A 15-Minute Privacy Checkup for Your Phone",
+   "new_title": "A 15-Minute Privacy Checkup for Your Phone",
+   "old_status": "publish",
+   "new_status": "draft",
+   "removed_or_changed": "unpublished to draft, content unchanged"
+  },
+  {
+   "id": 63,
+   "old_title": "Build an Emergency Fund on an Ordinary Income",
+   "new_title": "Build an Emergency Fund on an Ordinary Income",
+   "old_status": "publish",
+   "new_status": "draft",
+   "removed_or_changed": "unpublished to draft, content unchanged"
+  },
+  {
+   "id": 67,
+   "old_title": "A Beginner's Strength Routine You Can Do at Home",
+   "new_title": "A Beginner's Strength Routine You Can Do at Home",
+   "old_status": "publish",
+   "new_status": "draft",
+   "removed_or_changed": "unpublished to draft, content unchanged"
+  },
+  {
+   "id": 69,
+   "old_title": "Set Up a Password Manager in One Afternoon",
+   "new_title": "Set Up a Password Manager in One Afternoon",
+   "old_status": "publish",
+   "new_status": "draft",
+   "removed_or_changed": "unpublished to draft, content unchanged"
+  },
+  {
+   "id": 71,
+   "old_title": "How to Say No Without Burning Bridges",
+   "new_title": "How to Say No Without Burning Bridges",
+   "old_status": "publish",
+   "new_status": "draft",
+   "removed_or_changed": "unpublished to draft, content unchanged"
+  },
+  {
+   "id": 75,
+   "old_title": "Sleep Better Tonight: Six Habits That Help",
+   "new_title": "Sleep Better Tonight: Six Habits That Help",
+   "old_status": "publish",
+   "new_status": "draft",
+   "removed_or_changed": "unpublished to draft, content unchanged"
+  },
+  {
+   "id": 77,
+   "old_title": "Back Up Your Photos the Right Way",
+   "new_title": "Back Up Your Photos the Right Way",
+   "old_status": "publish",
+   "new_status": "draft",
+   "removed_or_changed": "unpublished to draft, content unchanged"
+  },
+  {
+   "id": 162,
+   "old_title": "Desk Ergonomics for Tall People: Complete Setup Guide",
+   "new_title": "How to Set Up a Desk When You Are Tall",
+   "old_status": "publish",
+   "new_status": "publish",
+   "removed_or_changed": "first-person back-pain story; Cornell routine reworded; leftover marker removed"
+  },
+  {
+   "id": 163,
+   "old_title": "Morning Mobility Routine: 10 Minutes to Move Better",
+   "new_title": "A 10-Minute Morning Mobility Routine",
+   "old_status": "publish",
+   "new_status": "publish",
+   "removed_or_changed": "first-person slouching story and tea routine, reworded neutral"
+  },
+  {
+   "id": 169,
+   "old_title": "17 Digital Detox Activities to Truly Reclaim Your Focus",
+   "new_title": "17 Things to Do Instead of Scrolling",
+   "old_status": "publish",
+   "new_status": "publish",
+   "removed_or_changed": "weekend unplug story and first-person asides"
+  },
+  {
+   "id": 179,
+   "old_title": "Home Weight Training Equipment for Small Spaces: Compact Picks",
+   "new_title": "Home Weights for Small Spaces",
+   "old_status": "publish",
+   "new_status": "publish",
+   "removed_or_changed": "downsized apartment and gym cost story; 'years of lifting' claim; leftover marker removed"
+  },
+  {
+   "id": 183,
+   "old_title": "Strength Training at Home Knee Friendly: A Practical Guide",
+   "new_title": "Leg Workouts at Home That Go Easier on the Knees",
+   "old_status": "publish",
+   "new_status": "publish",
+   "removed_or_changed": "early-thirties knee pain story; first-person recommendations reworded"
+  },
+  {
+   "id": 187,
+   "old_title": "AI Productivity Tools for Work: A Practical Guide",
+   "new_title": "AI Productivity Tools for Work: A Practical Guide",
+   "old_status": "publish",
+   "new_status": "draft",
+   "removed_or_changed": "leftover marker removed; claims about testing dozens of apps remain in the draft until rewritten"
+  },
+  {
+   "id": 206,
+   "old_title": "Low Budget Home Office Ideas That Actually Work",
+   "new_title": "A Home Office on a Small Budget",
+   "old_status": "publish",
+   "new_status": "publish",
+   "removed_or_changed": "workspace-over-the-years claim, documentary production line, stripped-down setup line, apartment lessons"
+  },
+  {
+   "id": 237,
+   "old_title": "How Burnout Recovery After Quitting Job Really Works",
+   "new_title": "Recovering From Burnout After You Quit a Job",
+   "old_status": "publish",
+   "new_status": "publish",
+   "removed_or_changed": "repeated invented TV news stories; one TV news line kept; couch-bingeing story made generic"
+  },
+  {
+   "id": 248,
+   "old_title": "A Realistic Sleep Hygiene Schedule That Actually Works",
+   "new_title": "A Sleep Schedule You Can Actually Keep",
+   "old_status": "publish",
+   "new_status": "publish",
+   "removed_or_changed": "TV news lesson, coffee shop and flight claims, nightstand and wearable anecdotes"
+  }
+ ]
+}

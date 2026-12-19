@@ -1,4 +1,7 @@
 import { db, must, logJob } from "./db";
+import { runGate, gateSummary } from "./gate";
+import { mergeProvenance, modelName } from "./provenance";
+import { getTake } from "./take";
 import { addDays, todayUTC } from "./config";
 import { findStockPhoto, generateImage } from "./media";
 import { faqJsonLd, withSchema, writeArticle } from "./writer";
@@ -126,7 +129,8 @@ export async function generateForKeyword(site: Site, kw: Keyword): Promise<strin
   // Autopilot only approves what is honest and valuable; anything else waits for a person.
   const finalQa = checkSeo({ keyword: kw.phrase, title: draft.title, slug: draft.slug, metaDesc: draft.metaDesc, html: draft.html, domain: site.domain, facts: site.author_facts ?? [] });
   const honest = !finalQa.checks.some((c) => !c.ok && AUTOPILOT_HARD.has(c.id));
-  const status = site.publish_mode === "autopilot" && honest && (!value || value.score >= VALUE_MIN) ? "approved" : "pending_review";
+  const status = "pending_review"; // autopilot is retired: a person approves every article
+  void honest;
   const row = must(
     await db().from("articles").insert({
       site_id: site.id,
@@ -146,6 +150,7 @@ export async function generateForKeyword(site: Site, kw: Keyword): Promise<strin
     }).select("id").single(),
   ) as { id: string };
   await db().from("keywords").update({ status: "drafted" }).eq("id", kw.id);
+  await mergeProvenance(row.id, { created_at: new Date().toISOString(), keyword: kw.phrase, kind: "new", model: modelName(), sources_count: draft.sources.length, value_score: value?.score ?? null, take: getTake(draft.html), take_chars: getTake(draft.html).length });
   // Choose the category now so the draft arrives ready, and a human only has to correct it if it is wrong.
   const cat = await suggestCategory(site, { title: draft.title, keyword: kw.phrase, cluster: kw.cluster, metaDesc: draft.metaDesc, opening: strip(draft.html) }).catch(() => null);
   if (cat) await saveCategory(row.id, cat.id, cat.name);
@@ -166,7 +171,7 @@ export async function generateRefresh(site: Site, art: Article): Promise<void> {
     `This is a REFRESH of an existing post that is losing search performance (${art.notes ?? ""}). Keep the topic and the same intent, but update facts with fresh grounded sources, fix gaps, tighten the structure, and improve the opening answers. Current post text for reference:\n${strip(cur.content.raw).slice(0, 6000)}`,
   );
   draft.html = await fillInlineImages(site, draft.html, draft.title, slugify(draft.title));
-  const status = site.publish_mode === "autopilot" ? "approved" : "pending_review";
+  const status = "pending_review";
   must(
     await db().from("articles").update({
       title: draft.title,
@@ -309,7 +314,18 @@ export async function runPublishing(opts: { siteId?: string; limit?: number } = 
     try {
       let site = siteCache.get(a.site_id);
       if (!site) siteCache.set(a.site_id, (site = await loadSite(a.site_id)));
+      // Fail closed: re-run the gate right before publishing. Anything that fails goes back to review.
+      const kwRow = a.keyword_id ? ((await db().from("keywords").select("phrase").eq("id", a.keyword_id).single()).data as { phrase: string } | null) : null;
+      const g = runGate({ title: a.title, slug: a.slug, metaDesc: a.meta_desc, html: a.html_body, seoTitle: (a as { seo_title?: string | null }).seo_title }, { keyword: kwRow?.phrase, domain: site.domain, facts: site.author_facts ?? [] });
+      if (!g.ok) {
+        const why = `Sent back to review before publishing: ${gateSummary(g)}`;
+        await db().from("articles").update({ status: "pending_review", notes: why.slice(0, 500) }).eq("id", a.id);
+        await logJob("publish", site.id, false, why);
+        out.push(`BLOCKED:${a.id}:${why.slice(0, 120)}`);
+        continue;
+      }
       const r = await publishArticle(site, a);
+      await mergeProvenance(a.id, { published_at: new Date().toISOString(), wp_post_id: r.id, gate_recheck: "passed" });
       out.push(`published:${site.name}:${r.link}`);
       await logJob("publish", site.id, true, r.link);
     } catch (e) {

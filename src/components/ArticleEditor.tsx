@@ -49,7 +49,7 @@ export function ArticleEditor({ a, siteId, queueHref, listHref, nextHref, queueC
   }, [siteId]);
   const body = useRef<HTMLDivElement>(null);
   const hardFails = useMemo(() => checkSeo({ keyword: focusKeyword, title: t, slug, metaDesc: meta, html, domain, facts }).checks.filter((c) => !c.ok && HARD_CHECKS.has(c.id)), [focusKeyword, t, slug, meta, html, domain, facts]);
-  const confirmHard = () => hardFails.length === 0 || window.confirm(`These checks are failing:\n\n- ${hardFails.map((c) => c.label).join("\n- ")}\n\nApprove anyway?`);
+  const confirmHard = () => { if (hardFails.length === 0) return true; window.alert(`This article cannot be approved yet. Fix these first:\n\n- ${hardFails.map((c) => c.label).join("\n- ")}`); return false; }; // the server blocks approval too
   const value = parseValueNote(a.notes);
   const savedRange = useRef<Range | null>(null);
   const [dlg, setDlg] = useState<null | { mode: "replace"; index: number } | { mode: "insert" }>(null);

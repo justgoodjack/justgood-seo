@@ -68,7 +68,147 @@ Voice: grounded, observant, dryly witty, no corporate jargon, like a well-travel
 
 ## 5. Tasks
 
-Work in this order. Ask the user for true details wherever marked **ASK**. Do not proceed past an ASK by guessing.
+Work in this order, starting with **Task H** (the next week's articles, written by hand, NOT with the engine). Then A, B, C, D, E, F, G. Ask the user for true details wherever marked **ASK**. Do not proceed past an ASK by guessing.
+
+### Task H (do this first). Write next week's articles by hand, as drafts ready to schedule
+
+**Decision from the user:** for next week the articles are written by this session directly, not by the content engine. The reason is that this session knows what Google AdSense's reviewers look for and can hold each draft to that standard. Do not run "Generate" in the app for these.
+
+**Output:** 4 finished drafts, one per scheduled day, for the user to review and schedule in WordPress. Nothing is published by this session.
+
+#### H1. The schedule (today is Saturday 2026-12-19)
+
+| Slot | Publish date | Column | Working title | Target keyword |
+|---|---|---|---|---|
+| 1 | Mon 2026-12-21 | Travel | Flying Budget Carriers in Economy When You Are 6'2" | budget airline economy seat tall passenger |
+| 2 | Wed 2026-12-23 | Health | A 45-Minute Kettlebell and Jump-Rope Session for the Day After a Long Flight | kettlebell jump rope workout after flight |
+| 3 | Fri 2026-12-25 | Tech | A Travel Tech Stack That Survives Bad Hotel Wi-Fi | travel tech setup bad hotel wifi |
+| 4 | Sun 2026-12-27 | Advice | Teaching in South Korea as a Career Break: What to Know Before You Go | teach english in south korea career break |
+
+The user may swap topics or dates. Fri 12-25 is a holiday; if the user prefers, move slot 3 to Sat 12-26. Keep 3 to 4 posts a week. Each topic was chosen because the author has real first-hand experience of it (see section 4), which is what turns a generic page into one a reviewer sees as unique. Do not replace these with generic topics (sleep hygiene, budgeting basics, home office tips).
+
+#### H2. First, ask the user for real material (one batch, then wait)
+
+Send the user ALL of these questions in one message, numbered, and wait for the answers. Tell them short answers are fine and "skip" is fine. Use only what they answer. If they skip a question, write that part without a personal claim; never fill the gap.
+
+Article 1, budget carrier economy at 6'2":
+1. Which budget carriers and routes do you fly most (Incheon, Changi, KLIA, others)? Which one is worst and best for legroom, and by how much if you know?
+2. How do you choose a seat (aisle, exit row, bulkhead), and do you pay for it? Roughly what do those seat fees cost on your usual airlines?
+3. What are the baggage rules that bite you on these airlines, and what is your usual carry-on setup?
+4. What is one mistake you made on a budget flight that you would not repeat?
+5. How do you handle your back or knees on a 4 to 7 hour flight?
+
+Article 2, kettlebell and jump-rope session:
+1. What exactly is your 45-minute session (order, rounds, kettlebell weight, rope time, rest)? Be as specific as you like.
+2. Where and when do you do it after a flight (hotel room, gym, outdoors)? What do you do when you have no kettlebell?
+3. What is the real reason you do it (back locking up, tall frame, sleep)? Any injury history we should mention, or rather avoid mentioning?
+4. How long have you trained this way, and what did you change over time?
+5. Anything you would warn people not to copy?
+
+Article 3, travel tech stack:
+1. List the actual gear and apps you carry (phone, laptop, router or eSIM, power adapter, VPN, backups).
+2. How do you deal with bad hotel or cafe Wi-Fi in practice (tethering, a travel router, offline work)?
+3. Which tools or automations have you built for yourself, and what do they save you (one or two examples, no need to name clients)?
+4. What failed you on the road, and what did you change?
+5. What do you leave at home on purpose?
+
+Article 4, teaching in South Korea as a career break:
+1. How did you get the job (agency, public program, university), and in what year?
+2. What was the work like (hours, class sizes, pay range at the time, housing) and what surprised you?
+3. What did you wish you had known before you went?
+4. What did it lead to afterwards (cross-border trade work)? One or two sentences.
+5. Anything you would not recommend today, given how things may have changed since you went?
+
+#### H3. Research and write each draft
+
+For each article, after the user's answers:
+
+1. **Research with live sources.** Use web search and read the pages. Collect 3 to 5 authoritative sources per article: airline and airport pages and the airlines' own baggage and seat rules (article 1); established strength and conditioning or health bodies for safety guidance, and always point readers to a professional (article 2); manufacturer or standards pages for gear and connectivity facts (article 3); the official Korean government and consulate pages for visa and employment rules, for example HiKorea and the Korea Immigration Service, plus the Korean public teaching program's own site (article 4). Record each source URL and the date you checked it.
+2. **Facts must be checkable and dated.** Prices, fees, visa rules and baggage limits change. Give them as "as of <month year>" with the source link, and tell readers to confirm on the official page. If you cannot verify a number, leave it out. Never invent statistics, quotes or "studies".
+3. **Use the user's answers as the experience.** One personal passage per article, 1 to 3 sentences, using only the answers. Then the "Your real take" pull-quote (2 to 3 sentences) taken from their words. Do not exaggerate or embellish what they said.
+4. **Write the article** (length and structure below).
+5. **Self-audit against the AdSense checklist (H5) and run the repo checkers (H6).** Fix every failure before handing over.
+
+#### H4. Required shape of each draft
+
+- **Length:** 1,300 to 1,800 words of body text. Longer only if every section earns it.
+- **Headline:** 45 to 60 characters, a real headline, not the bare keyword. No "Actually Works" or "Practical Guide" formulas.
+- **Opening (first 80 words):** states the answer or the promise plainly and includes the target keyword naturally. If the user gave a personal detail, a one-sentence version may open it.
+- **Structure varies by article** (do not give all four the same skeleton):
+  - Article 1: field-notes style, opinionated, 4 to 5 sections. No comparison table. A short FAQ of 3 questions is fine.
+  - Article 2: a plan, with the session laid out step by step (use an ordered list with times), then how to adapt it, then clear safety notes. No FAQ required. Include the health note.
+  - Article 3: a decision guide ("if you work from X, carry Y") with one honest comparison table of real options (for example tethering vs travel router vs eSIM, with trade-offs). Short FAQ.
+  - Article 4: a decision guide for someone considering the move, with an honest "who this is not for" section, sources for visa and eligibility, and the author's experience as the through-line. Include a "rules change, confirm on official pages" note. Treat as money and life-decision content (see disclaimers).
+- **Headings:** 5 to 7 H2s, specific to the article. Do not start several with "Why" or "What". Avoid a generic "Keep reading" block and avoid an identical "Frequently Asked Questions" heading pattern across all four; if an FAQ is used, title it to fit the article.
+- **Every section** contains at least one concrete specific (a number, named example, price range with date, step with duration, trade-off, or a clear opinion with a reason).
+- **Sources:** 3 or more inline links to authoritative pages in the text, plus a short "Sources" list at the end with titles and the check date. Descriptive link text.
+- **Internal links:** 0 to 2, only where truly relevant to existing posts: the jet lag post (https://justgoodworld.com/jet-lag-plan-long-haul/) for article 1, the morning mobility routine post for article 2. Slugs can be confirmed from https://justgoodworld.com/wp-json/wp/v2/posts?per_page=100&_fields=id,slug,link,title .
+- **Take box:** as the second block of the article:
+  `<blockquote class="jg-take"><p><strong>My take:</strong> ...the user's words, lightly edited...</p></blockquote>`
+- **Images:** specify 2 images per article with a one-line description of the ideal photo, suggested descriptive alt text (60 to 125 characters, describing the picture, no keyword stuffing, no photographer credit in alt text) and a suggested caption. Prefer the user's own photos; say what to shoot. If stock is used, state the credit for the caption.
+- **Disclaimers:** health article (2): add the health note from section 5 Task C at the end. Article 4 (money and life decision): add `DEFAULT_DISCLAIMERS.money` from `src/lib/persona.ts`. Articles 1 and 3: no medical or money note needed unless you mention health or prices.
+- **Voice:** the author's (section 4): grounded, observant, dryly witty, direct, concrete. Prefer "you". No em dashes. No stock phrases (delve, game-changer, in today's fast-paced world, it's important to note). No absolute claims ("guaranteed", "always works", "cures").
+
+#### H5. AdSense value checklist (every draft must pass all of these)
+
+A reviewer asks: does this site give a reader something they cannot get from the top results, and does it look like a real person runs it?
+
+- Does the article contain information or a viewpoint that is specific to this author's experience or that synthesises sources in a genuinely useful way? (Not a rewrite of the first page of Google.)
+- Would a reader finish with a clear next action or a decision made?
+- Is every factual claim sourced or clearly the author's own experience? Are dates given for fees and rules?
+- Is there any claim of experience that the user did not give you? (If yes, delete it.)
+- Is there filler: sections that restate the intro, vague advice with no numbers or names, repeated points? (Cut it.)
+- Is the page easy to read: short paragraphs, informative subheadings, a list or table only where it helps?
+- Is anything misleading, exaggerated, medical or financial advice beyond general information? (Soften or remove.)
+- Does the page avoid anything an ad program disallows: copied text, scraped content, clickbait, unsafe medical claims?
+- Does it read like a different article from the previous three, in structure and opening?
+
+#### H6. Run the repo checkers on every draft
+
+Save each body as HTML (see H7), then from the repo root:
+
+```bash
+npx tsx -e '
+import fs from "node:fs";
+import { checkSeo } from "./src/lib/seoCheck";
+import { stripUnsupportedExperience } from "./src/lib/experience";
+import { lintHtml } from "./src/lib/lint";
+import { JUSTIN_FACTS } from "./src/lib/persona";
+const [file, keyword, title, slug, meta] = process.argv.slice(1);
+const html = fs.readFileSync(file, "utf8");
+const r = checkSeo({ keyword, title, slug, metaDesc: meta, html, domain: "justgoodworld.com", facts: JUSTIN_FACTS });
+console.log("SEO", r.seo, "GEO", r.geo, "Quality", r.quality, "words", r.words);
+for (const c of r.checks.filter((c) => !c.ok)) console.log("FAIL", c.id, "-", c.detail);
+console.log("Unsupported first-person claims:", stripUnsupportedExperience(html, JUSTIN_FACTS).removed);
+console.log("Lint:", lintHtml(html, JUSTIN_FACTS).findings.filter((f) => !f.fixed));
+' drafts/2026-12-21-<slug>.html "<keyword>" "<title>" "<slug>" "<meta description>"
+```
+
+Acceptance: no FAIL for `invented`, `feedback`, `credential`, `absolute`, `take`, `em-dash`, `alt-clean`, `title-real`; "Unsupported first-person claims" is empty (anything listed is something you wrote that the facts or the user's answers do not support: fix it, using the user's answers where possible); lint has no remaining findings. Other SEO checks (title length, number in title, density) are guidance, not requirements; do not stuff keywords to satisfy them. A passing score does not prove the article is valuable. Apply the H5 checklist yourself and say honestly where an article is weaker.
+
+#### H7. Deliverables and file format
+
+Create a `drafts/` directory in the repo root (it is fine to commit it; no secrets). For each article, two files:
+
+- `drafts/2026-12-21-<slug>.html`: the body only, clean semantic HTML (h2, h3, p, ul, ol, li, table, strong, em, a, blockquote), no h1, no inline styles, no scripts, image placeholders as `<figure class="wp-block-image"><img src="IMAGE_1_URL" alt="..." /><figcaption>...</figcaption></figure>` so the user can swap in real URLs after uploading.
+- `drafts/2026-12-21-<slug>.meta.json` with: `title`, `seoTitle` (60 characters max including nothing else), `slug` (3 to 5 words, kebab-case), `metaDescription` (130 to 155 characters, contains the keyword, ends with a reason to click), `focusKeyword`, `category` (Travel, Health, Tech or Advice), `publishDate` (YYYY-MM-DD, 09:00 local), `sources` (title, url, checkedOn), `images` (description, altText, caption, creditIfStock), `userAnswersUsed` (a short list of which user answers fed which passages), `selfAudit` (the checker output and your H5 notes, including honest weaknesses).
+
+Also write `drafts/README.md` with the scheduling steps below and a table of the four posts (date, title, category, status).
+
+Scheduling steps for the user (write these into the README in plain language):
+1. In WordPress, Posts, Add New. Paste the title.
+2. Switch the editor to Code editor and paste the contents of the `.html` file. Replace the IMAGE_n_URL placeholders after uploading your photos to the Media Library, and set the featured image.
+3. Set the category. In the Rank Math box set the SEO title, description and focus keyword from the `.meta.json`.
+4. Set the URL slug.
+5. In Publish, choose the date and time, then press Schedule (not Publish).
+6. After it goes live, check the page once on a phone.
+
+Do NOT use WordPress credentials, and do not push to the live site. The user schedules the posts.
+
+#### H8. Hand over
+
+Report to the user in plain language, per article: title, word count, what personal material from their answers is in it, which sources were used, what you could not verify, any weakness you see, and the checker results. Ask for edits, then revise. Only after the user approves, commit the `drafts/` files with a clear message and push.
+
 
 ### Task A. Expand the three thin Travel posts (IDs 55, 65, 73)
 
@@ -112,6 +252,8 @@ Goal: about 15 to 20 new full articles, 3 to 4 a week, spread across Travel, Hea
 Avoid generic topics that large sites already dominate (generic sleep hygiene, generic home office, generic budgeting) unless the user supplies a personal angle. Produce the list as a table: topic, column, why it fits the author, what real material the user must supply.
 
 ### Task E. Use the content engine correctly for the new articles
+
+Note: next week's four articles (Task H) are written by hand and must NOT be generated with the engine. Use the engine only for later weeks, after Task H, and only after the user has reviewed two engine drafts against the standard in Task H4 and H5.
 
 The app code is in this repository (Next.js, deployed on Vercel from GitHub `justgoodjack/justgood-seo`, branch `main`). Recent changes (commit b19d572 and earlier) that matter:
 

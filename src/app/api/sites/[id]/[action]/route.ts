@@ -76,6 +76,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
         for (const k of ["wp_url", "wp_user", "name", "niche", "voice_prompt", "image_style", "publish_mode", "cadence_per_month", "gsc_property", "seo_plugin", "default_category_id", "seed_topics", "example_urls", "title_suffix", "author_facts", "link_excludes", "min_link_similarity", "disclaimers", "columns"]) {
           if (k in body) patch[k] = body[k];
         }
+        patch.publish_mode = "batch_preview"; // autopilot is retired
         if (body.wp_app_pass) patch.wp_app_pass_enc = encrypt(body.wp_app_pass);
         let up = await db().from("sites").update(patch).eq("id", id).select("id");
         if (up.error && /column|schema cache/i.test(up.error.message)) { // migration 0004 not run yet: save everything else

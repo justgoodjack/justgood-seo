@@ -49,6 +49,7 @@ function stripUnsafe(html: string): string {
     .replace(/<style[\s\S]*?<\/style>/gi, "")
     .replace(/<\/?(html|head|body)[^>]*>/gi, "")
     .replace(/\son\w+="[^"]*"/gi, "")
+    .replace(/^[ \t]*={3,}[A-Z0-9_ ]{2,24}={3,}[ \t]*$/gm, "") // stray ===EOF=== / ===END=== / ===BODY=== lines
     .trim();
 }
 

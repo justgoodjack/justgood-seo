@@ -47,8 +47,7 @@ export function SettingsForm({ site }: { site: Site }) {
         <div><label>Seed topics (comma or newline)</label><input name="seed_topics" defaultValue={site.seed_topics.join(", ")} /></div>
         <div><label>Publish mode</label>
           <select name="publish_mode" defaultValue={site.publish_mode}>
-            <option value="batch_preview">Batch preview (review first)</option>
-            <option value="autopilot">Autopilot (auto-approve)</option>
+            <option value="batch_preview">Batch preview (you approve every article)</option>
           </select></div>
         <div><label>Posts per month (30 = daily)</label><input type="number" name="cadence_per_month" min={1} max={90} defaultValue={site.cadence_per_month} /></div>
         <div><label>SEO plugin</label>

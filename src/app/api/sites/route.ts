@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
     seed_topics: list(f.get("seed_topics")),
     voice_prompt: String(f.get("voice_prompt") ?? ""),
     example_urls: list(f.get("example_urls")),
-    publish_mode: f.get("publish_mode") === "autopilot" ? "autopilot" : "batch_preview",
+    publish_mode: "batch_preview", // autopilot is retired
     cadence_per_month: Number(f.get("cadence_per_month") || 12),
     seo_plugin: String(f.get("seo_plugin") || "none"),
     gsc_property: String(f.get("gsc_property") || "") || null,

@@ -1,0 +1,65 @@
+{
+ "taken": "2026-12-19",
+ "note": "Old images were not deleted. They remain in the Media Library, unused, so any change can be undone by re-attaching them.",
+ "replaced_with_adobe_stock_free_tier": [
+  {
+   "post": 162,
+   "slot": "featured",
+   "adobe_stock_id": 503188813
+  },
+  {
+   "post": 162,
+   "slot": "second photo",
+   "adobe_stock_id": 481735286
+  },
+  {
+   "post": 169,
+   "slot": "featured",
+   "adobe_stock_id": 363185789
+  },
+  {
+   "post": 169,
+   "slot": "first inline",
+   "adobe_stock_id": 294094849
+  },
+  {
+   "post": 169,
+   "slot": "second inline",
+   "adobe_stock_id": 699689712
+  },
+  {
+   "post": 183,
+   "slot": "featured",
+   "adobe_stock_id": 680786352
+  },
+  {
+   "post": 183,
+   "slot": "second inline",
+   "adobe_stock_id": 453685998
+  },
+  {
+   "post": 206,
+   "slot": "featured",
+   "adobe_stock_id": 414041292
+  }
+ ],
+ "other_changes": [
+  {
+   "post": 179,
+   "change": "featured image set to the existing real dumbbell photo (attachment 156); AI-looking stability-ball featured image no longer used"
+  },
+  {
+   "post": 206,
+   "change": "removed the AI-looking wood-slab image from the body"
+  },
+  {
+   "post": 248,
+   "change": "removed the purple bedroom image (alt text claimed a phone that was not visible)"
+  },
+  {
+   "post": "8 kept photos",
+   "change": "alt text rewritten as natural descriptions; photographer credits moved from alt text to captions"
+  }
+ ],
+ "not_done": "Planned Adobe replacements for 179 featured, 206 second photo and 248 second photo were not applied: the server cannot download and resize them within its 30 second PHP limit."
+}

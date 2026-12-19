@@ -4,6 +4,14 @@ import { findStockPhoto, generateImage } from "./media";
 import { faqJsonLd, withSchema, writeArticle } from "./writer";
 import { indexPost, relatedLinks } from "./linker";
 import { strip, WP } from "./wordpress";
+import { loadCategories, suggestCategory } from "./categories";
+import { enforceSeo } from "./seoFix";
+import { fitSeoTitle } from "./titles";
+import { reviseDraft } from "./revise";
+import { valueCheck, improveValue, valueNote, VALUE_MIN } from "./value";
+import { checkSeo, AUTOPILOT_HARD } from "./seoCheck";
+import { readShape } from "./shapes";
+import { loadCovered, findCovered, semanticCovered, alreadyWritten, similarExisting, DuplicateError, type Covered } from "./covered";
 import { generate } from "./gemini";
 import type { Article, Keyword, Site } from "./types";
 
@@ -57,7 +65,7 @@ export async function attachImage(site: Site, title: string, imagePrompt: string
     const queries = manual ? [stockQuery!] : [...(await stockQueries(site, stockQuery ?? title, context)), site.niche];
     const stock = await findStockPhoto(queries, exclude);
     if (stock) {
-      const up = await wp.uploadMedia(stock.bytes, `${slug}.jpg`, "image/jpeg", `${title} (${stock.credit})`);
+      const up = await wp.uploadMedia(stock.bytes, `${slug}.jpg`, "image/jpeg", title);
       return { ...up, source: "stock", stockId: stock.stockId };
     }
   } catch { /* no image */ }
@@ -80,17 +88,45 @@ export async function fillInlineImages(site: Site, html: string, title: string, 
   return out.replace(re, "");
 }
 
+/** Remember an article's category. Never throws: the column may not exist until migration 0003 is run. */
+export async function saveCategory(articleId: string, id: number | null, name: string | null): Promise<boolean> {
+  const { error } = await db().from("articles").update({ category_id: id, category_name: name }).eq("id", articleId);
+  return !error;
+}
+
 /** Draft one new article for a scheduled keyword (+ featured image uploaded to WP media). */
 export async function generateForKeyword(site: Site, kw: Keyword): Promise<string> {
-  const links = await relatedLinks(site.id, kw.phrase, 5).catch(() => []);
-  const draft = await writeArticle(site, kw.phrase, links);
+  const links = await relatedLinks(site.id, kw.phrase, 3, null, { min: site.min_link_similarity ?? 0.6, excludes: site.link_excludes }).catch(() => []);
+  const already = await alreadyWritten(site, kw.cluster);
+  const recent = ((await db().from("articles").select("html_body").eq("site_id", site.id).eq("kind", "new").order("created_at", { ascending: false }).limit(4)).data ?? []) as { html_body: string }[];
+  const draft = await writeArticle(site, kw.phrase, links, already, async (o) => {
+    // After the outline and before any prose: stop if this is another version of something we already have.
+    const hit = await similarExisting(site, `${o.title}. ${o.meta_description} ${o.sections.map((x) => x.h2).join("; ")}`, kw.cluster);
+    if (hit) throw new DuplicateError(hit.title, hit.score);
+  }, { recentShapes: recent.map((r) => readShape(r.html_body ?? "")) });
 
+  // Automatic revise loop: grade the draft, fix only what failed, grade again (max 2 rounds).
+  const rev = await reviseDraft({ title: draft.title, slug: draft.slug, metaDesc: draft.metaDesc, html: draft.html }, kw.phrase, site.domain, links.map((l) => l.url), site.author_facts ?? []).catch(() => null);
+  if (rev) draft.html = rev.html;
+  // Value check: would a reader learn something the top results do not already say? One targeted rewrite if not.
+  let value = await valueCheck(kw.phrase, draft.html);
+  if (value && value.score < VALUE_MIN && value.issues.length) {
+    const better = await improveValue(kw.phrase, draft.html, value.issues);
+    const again = better ? await valueCheck(kw.phrase, better) : null;
+    if (better && again && again.score > value.score) { draft.html = better; value = again; }
+  }
+  const attention = (rev?.remaining ?? []).filter((c) => c.weight >= 3 && c.id !== "take").map((c) => c.label);
+  if (value && value.score < VALUE_MIN) attention.push(`low value score ${value.score}/10`);
   draft.html = await fillInlineImages(site, draft.html, draft.title, draft.slug || slugify(kw.phrase));
+  draft.html = enforceSeo({ title: draft.title, slug: draft.slug, metaDesc: draft.metaDesc, html: draft.html }, kw.phrase).html; // image text now exists, so make sure it carries the keyword
   const img = await attachImage(site, draft.title, draft.imagePrompt, draft.slug || slugify(kw.phrase));
   const mediaId = img?.id ?? null;
   const imgUrl = img?.url ?? null;
 
-  const status = site.publish_mode === "autopilot" ? "approved" : "pending_review";
+  // Autopilot only approves what is honest and valuable; anything else waits for a person.
+  const finalQa = checkSeo({ keyword: kw.phrase, title: draft.title, slug: draft.slug, metaDesc: draft.metaDesc, html: draft.html, domain: site.domain, facts: site.author_facts ?? [] });
+  const honest = !finalQa.checks.some((c) => !c.ok && AUTOPILOT_HARD.has(c.id));
+  const status = site.publish_mode === "autopilot" && honest && (!value || value.score >= VALUE_MIN) ? "approved" : "pending_review";
   const row = must(
     await db().from("articles").insert({
       site_id: site.id,
@@ -106,9 +142,14 @@ export async function generateForKeyword(site: Site, kw: Keyword): Promise<strin
       status,
       publish_date: kw.scheduled_date ?? addDays(todayUTC(), 1),
       sources: draft.sources.slice(0, 15),
+      notes: [value ? valueNote(value) : "", attention.length ? `Needs attention: ${attention.join("; ")}.` : ""].filter(Boolean).join(" ") || null,
     }).select("id").single(),
   ) as { id: string };
   await db().from("keywords").update({ status: "drafted" }).eq("id", kw.id);
+  // Choose the category now so the draft arrives ready, and a human only has to correct it if it is wrong.
+  const cat = await suggestCategory(site, { title: draft.title, keyword: kw.phrase, cluster: kw.cluster, metaDesc: draft.metaDesc, opening: strip(draft.html) }).catch(() => null);
+  if (cat) await saveCategory(row.id, cat.id, cat.name);
+  await db().from("articles").update({ seo_title: draft.seoTitle }).eq("id", row.id); // column exists after migration 0004; ignore if not
   return row.id;
 }
 
@@ -117,7 +158,7 @@ export async function generateRefresh(site: Site, art: Article): Promise<void> {
   if (!art.wp_post_id) throw new Error("Refresh article has no wp_post_id");
   const wp = new WP(site);
   const cur = await wp.getPostRaw(art.wp_post_id);
-  const links = await relatedLinks(site.id, cur.title.raw, 5, art.wp_post_id).catch(() => []);
+  const links = await relatedLinks(site.id, cur.title.raw, 3, art.wp_post_id, { min: site.min_link_similarity ?? 0.6, excludes: site.link_excludes }).catch(() => []);
   const draft = await writeArticle(
     site,
     cur.title.raw,
@@ -140,8 +181,28 @@ export async function generateRefresh(site: Site, art: Article): Promise<void> {
 }
 
 /** Push one approved article to WordPress and index it for internal linking. */
-export async function publishArticle(site: Site, art: Article): Promise<{ id: number; link: string }> {
+/** Remember how the SEO fields went at publish. Never throws: the column may not exist until migration 0004 is run. */
+async function saveSeoStatus(id: string, status: "saved" | "failed" | "unknown") {
+  await db().from("articles").update({ seo_meta_status: status }).eq("id", id);
+}
+
+export async function publishArticle(site: Site, art: Article): Promise<{ id: number; link: string; dropped: string[]; seoSaved: boolean | null }> {
   const wp = new WP(site);
+  // The focus keyword is the topic this article was written for. Refreshes keep whatever the post already has.
+  let focusKeyword: string | null = null;
+  if (art.keyword_id) focusKeyword = ((await db().from("keywords").select("phrase").eq("id", art.keyword_id).maybeSingle()).data as { phrase: string } | null)?.phrase ?? null;
+  // The category matters: on blogs that only show posts inside their categories, the wrong one hides the post.
+  // Updating a live post leaves its categories alone unless one was explicitly chosen.
+  let categoryId: number | null = art.category_id ?? null;
+  if (!categoryId && !art.wp_post_id) {
+    const cat = await suggestCategory(site, { title: art.title, metaDesc: art.meta_desc, opening: strip(art.html_body) }).catch(() => null);
+    if (cat) { categoryId = cat.id; await saveCategory(art.id, cat.id, cat.name); }
+    else categoryId = site.default_category_id;
+    if (!categoryId) {
+      const cats = await loadCategories(site).catch(() => []);
+      if (cats.some((c) => c.slug !== "uncategorized")) throw new Error("No category chosen. This blog's posts need a category to show up. Pick one on the article, or set a fallback category in Settings.");
+    }
+  }
   const res = await wp.publish({
     postId: art.wp_post_id,
     title: art.title,
@@ -149,10 +210,14 @@ export async function publishArticle(site: Site, art: Article): Promise<{ id: nu
     html: withSchema(art.html_body, art.faq_jsonld),
     excerpt: art.meta_desc,
     mediaId: art.featured_media_id,
-    categoryId: site.default_category_id,
+    mediaUrl: art.featured_img_url,
+    categoryId,
+    focusKeyword,
+    seoTitle: art.seo_title || fitSeoTitle(art.title, site.title_suffix ?? ""),
   });
+  await saveSeoStatus(art.id, res.seoSaved === true ? "saved" : res.seoSaved === false ? "failed" : "unknown");
   must(
-    await db().from("articles").update({ status: "published", wp_post_id: res.id, wp_link: res.link, published_at: new Date().toISOString() }).eq("id", art.id).select("id"),
+    await db().from("articles").update({ status: "published", wp_post_id: res.id, wp_link: res.link, published_at: new Date().toISOString(), notes: [res.dropped.length ? `Published, but WordPress crashed while saving it, so we left out: ${res.dropped.join("; ")}. A WordPress plugin is rejecting that part.` : "", res.seoSaved === false ? "WordPress did not store the SEO fields (title, description and focus keyword), so the SEO plugin will show the keyword as not set. Fix it once in Settings, SEO connection." : ""].filter(Boolean).join(" ") || null }).eq("id", art.id).select("id"),
   );
   if (art.keyword_id) await db().from("keywords").update({ status: "published" }).eq("id", art.keyword_id);
   await indexPost(site.id, { id: res.id, link: res.link, title: art.title, summary: art.meta_desc }).catch(() => undefined);
@@ -189,6 +254,7 @@ export async function runGeneration(opts: { siteId?: string; budgetMs?: number; 
     perSite.push(jobs);
   }
 
+  const coveredCache = new Map<string, Covered[]>();
   outer: for (let round = 0; ; round++) {
     let any = false;
     for (const jobs of perSite) {
@@ -201,11 +267,26 @@ export async function runGeneration(opts: { siteId?: string; budgetMs?: number; 
           await generateRefresh(job.site, job.refresh);
           out.push(`refresh:${job.site.name}:${job.refresh.id}`);
         } else if (job.kw) {
+          // Never rewrite what the blog already has: check the live site, then meaning-based, before spending a draft.
+          if (!coveredCache.has(job.site.id)) coveredCache.set(job.site.id, await loadCovered(job.site));
+          const dup = findCovered(job.kw.phrase, coveredCache.get(job.site.id)!, job.kw.id);
+          const dupTitle = dup?.title ?? (await semanticCovered(job.site, job.kw.phrase));
+          if (dupTitle) {
+            await db().from("keywords").update({ status: "skipped", scheduled_date: null }).eq("id", job.kw.id);
+            out.push(`skipped:${job.site.name}:${job.kw.phrase} (already covered by "${dupTitle}")`);
+            continue;
+          }
           await generateForKeyword(job.site, job.kw);
+          coveredCache.get(job.site.id)?.push({ title: job.kw.phrase, source: "this tool", keywordId: job.kw.id }); // so the next topic in this run sees it
           out.push(`draft:${job.site.name}:${job.kw.phrase}`);
         }
         await logJob("generate", job.site.id, true, job.kw?.phrase ?? job.refresh?.id ?? "");
       } catch (e) {
+        if (e instanceof DuplicateError && job.kw) {
+          await db().from("keywords").update({ status: "skipped", scheduled_date: null }).eq("id", job.kw.id);
+          out.push(`skipped:${job.site.name}:${job.kw.phrase} (would repeat "${e.existing}")`);
+          continue;
+        }
         const msg = (e as Error).message;
         out.push(`ERROR:${job.site.name}:${msg.slice(0, 120)}`);
         await logJob("generate", job.site.id, false, msg);
@@ -242,3 +323,18 @@ export async function runPublishing(opts: { siteId?: string; limit?: number } = 
 }
 
 export { loadSite, generate as _generate };
+
+/** Delete an article from the tool. Optionally move the live WordPress post to the trash too. */
+export async function deleteArticle(siteId: string, articleId: string, trashWp = false): Promise<{ trashed: boolean }> {
+  const art = must(await db().from("articles").select("*").eq("id", articleId).eq("site_id", siteId).single()) as Article;
+  let trashed = false;
+  if (trashWp && art.wp_post_id && art.status === "published") {
+    await new WP(await loadSite(siteId)).trashPost(art.wp_post_id);
+    await db().from("internal_link_index").delete().eq("site_id", siteId).eq("wp_post_id", art.wp_post_id);
+    trashed = true;
+  }
+  must(await db().from("articles").delete().eq("id", articleId).select("id"));
+  // The topic goes back to the unscheduled pool instead of being rewritten automatically.
+  if (art.keyword_id) await db().from("keywords").update({ status: "new", scheduled_date: null }).eq("id", art.keyword_id);
+  return { trashed };
+}

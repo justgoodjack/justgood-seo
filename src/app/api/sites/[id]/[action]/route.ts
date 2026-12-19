@@ -1,9 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db, must } from "@/lib/db";
 import { WP } from "@/lib/wordpress";
-import { buildCalendar, mineKeywords } from "@/lib/keywords";
+import { buildCalendar, fillGaps, mineKeywords, rebalanceCalendar, respreadCalendar } from "@/lib/keywords";
 import { syncExistingPosts } from "@/lib/linker";
-import { runGeneration, runPublishing } from "@/lib/pipeline";
+import { markCoveredTopics, duplicateGroups } from "@/lib/covered";
+import { findThinPosts } from "@/lib/thin";
+import { mergeSameIdeaTopics, sortClustersIntoColumns } from "@/lib/planning";
+import { deleteArticle, runGeneration, runPublishing, saveCategory } from "@/lib/pipeline";
+import { loadCategories, suggestCategory } from "@/lib/categories";
+import { auditSite } from "@/lib/audit";
+import { strip } from "@/lib/wordpress";
 import { syncGsc } from "@/lib/gsc";
 import { findOutreach, runGeoChecks, seedGeoPrompts } from "@/lib/geo";
 import { encrypt } from "@/lib/crypto";
@@ -25,9 +31,40 @@ export async function POST(req: NextRequest, { params }: Ctx) {
         const cats = await wp.categories();
         return NextResponse.json({ ok: true, user: me.name, canPublish: me.canPublish, canUnfilteredHtml: me.canUnfiltered, categories: cats });
       }
+      case "categories": {
+        const cats = await loadCategories(site, { fresh: !!body.fresh });
+        return NextResponse.json({ categories: cats.map((c) => ({ id: c.id, name: c.name, path: c.path, parent: c.parent, count: c.count, uncategorized: c.slug === "uncategorized" })) });
+      }
+      case "assign-categories": {
+        // Drafts that have no category yet. Needs migration 0003; the query fails clearly if it has not been run.
+        const { data, error } = await db().from("articles").select("id,title,meta_desc,html_body,keyword_id").eq("site_id", id).in("status", ["pending_review", "approved"]).is("category_id", null).limit(12);
+        if (error) throw new Error(/category/i.test(error.message) ? "Categories need a one-time database update. Run supabase/migrations/0003_article_category.sql in the Supabase SQL Editor, then try again." : error.message);
+        const kws = new Map(((await db().from("keywords").select("id,phrase,cluster").eq("site_id", id)).data ?? []).map((k: { id: string; phrase: string; cluster: string | null }) => [k.id, k]));
+        let assigned = 0, undecided = 0;
+        for (const a of (data ?? []) as { id: string; title: string; meta_desc: string; html_body: string; keyword_id: string | null }[]) {
+          const k = a.keyword_id ? kws.get(a.keyword_id) : undefined;
+          const cat = await suggestCategory(site, { title: a.title, keyword: k?.phrase, cluster: k?.cluster, metaDesc: a.meta_desc, opening: strip(a.html_body) });
+          if (cat && (await saveCategory(a.id, cat.id, cat.name))) assigned++; else undecided++;
+        }
+        return NextResponse.json({ assigned, undecided, checked: (data ?? []).length });
+      }
+      case "site-audit": {
+        const last = (await db().from("articles").select("wp_link,meta_desc").eq("site_id", id).eq("status", "published").not("wp_link", "is", null).order("published_at", { ascending: false }).limit(1)).data as { wp_link: string; meta_desc: string }[] | null;
+        return NextResponse.json({ items: await auditSite(site, last?.[0] ? { link: last[0].wp_link, metaDesc: last[0].meta_desc } : null) });
+      }
+      case "test-seo": return NextResponse.json({ ok: true, ...(await new WP(site).testSeoFields()) });
+      case "test-post": return NextResponse.json({ ok: true, ...(await new WP(site).testDraft()) });
+      case "respread-calendar": return NextResponse.json(await respreadCalendar(site, { today: body.today }));
+      case "thin-posts": return NextResponse.json(await findThinPosts(site, !!body.queue));
+      case "merge-ideas": return NextResponse.json(await mergeSameIdeaTopics(site));
+      case "sort-columns": return NextResponse.json(await sortClustersIntoColumns(site));
+      case "find-duplicates": return NextResponse.json({ groups: await duplicateGroups(site) });
+      case "mark-covered": return NextResponse.json(await markCoveredTopics(site));
       case "sync-posts": return NextResponse.json(await syncExistingPosts(site, 40));
       case "mine-keywords": return NextResponse.json(await mineKeywords(site, body.seeds));
-      case "build-calendar": return NextResponse.json(await buildCalendar(site, 30));
+      case "fill-gaps": return NextResponse.json(await fillGaps(site, { today: body.today }));
+      case "rebalance-calendar": return NextResponse.json(await rebalanceCalendar(site));
+      case "build-calendar": return NextResponse.json(await buildCalendar(site, { days: 30, cadence: body.cadence, today: body.today }));
       case "generate": return NextResponse.json({ results: await runGeneration({ siteId: id, budgetMs: 240_000, maxItems: body.count ?? 3 }) });
       case "publish-due": return NextResponse.json({ results: await runPublishing({ siteId: id }) });
       case "gsc-sync": return NextResponse.json(await syncGsc(site));
@@ -36,12 +73,33 @@ export async function POST(req: NextRequest, { params }: Ctx) {
       case "outreach": return NextResponse.json(await findOutreach(site, 3));
       case "update": {
         const patch: Record<string, unknown> = {};
-        for (const k of ["wp_url", "wp_user", "name", "niche", "voice_prompt", "image_style", "publish_mode", "cadence_per_month", "gsc_property", "seo_plugin", "default_category_id", "seed_topics", "example_urls"]) {
+        for (const k of ["wp_url", "wp_user", "name", "niche", "voice_prompt", "image_style", "publish_mode", "cadence_per_month", "gsc_property", "seo_plugin", "default_category_id", "seed_topics", "example_urls", "title_suffix", "author_facts", "link_excludes", "min_link_similarity", "disclaimers", "columns"]) {
           if (k in body) patch[k] = body[k];
         }
         if (body.wp_app_pass) patch.wp_app_pass_enc = encrypt(body.wp_app_pass);
-        must(await db().from("sites").update(patch).eq("id", id).select("id"));
+        let up = await db().from("sites").update(patch).eq("id", id).select("id");
+        if (up.error && /column|schema cache/i.test(up.error.message)) { // migration 0004 not run yet: save everything else
+          for (const k of ["title_suffix", "author_facts", "link_excludes", "min_link_similarity", "disclaimers", "columns"]) delete patch[k];
+          up = await db().from("sites").update(patch).eq("id", id).select("id");
+          must(up);
+          return NextResponse.json({ ok: true, warning: "Saved, but the writing and linking rules need the 0004 database update (run supabase/migrations/0004_quality_rules.sql in the Supabase SQL Editor)." });
+        }
+        must(up);
         return NextResponse.json({ ok: true });
+      }
+      case "delete-topics": {
+        let q = db().from("keywords").delete().eq("site_id", id);
+        if (body.scope === "unscheduled") q = q.eq("status", "new");
+        else if (Array.isArray(body.ids) && body.ids.length) q = q.in("id", body.ids);
+        else return NextResponse.json({ error: "Nothing selected" }, { status: 400 });
+        const rows = must(await q.select("id")) as unknown[];
+        return NextResponse.json({ deleted: rows.length });
+      }
+      case "delete-articles": {
+        const ids: string[] = Array.isArray(body.ids) ? body.ids : [];
+        if (!ids.length) return NextResponse.json({ error: "Nothing selected" }, { status: 400 });
+        for (const aid of ids) await deleteArticle(id, aid, false);
+        return NextResponse.json({ deleted: ids.length });
       }
       case "delete": {
         must(await db().from("sites").delete().eq("id", id).select("id"));

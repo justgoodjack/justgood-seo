@@ -7,9 +7,10 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'JG_VERSION', '1.2.0' );
+define( 'JG_VERSION', '1.3.0' );
 
 require_once get_template_directory() . '/inc/template-tags.php';
+require_once get_template_directory() . '/inc/agent-ready.php';
 
 /**
  * Theme supports, menus and image sizes.

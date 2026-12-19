@@ -1270,3 +1270,7 @@ body.jg-locked { overflow: hidden; }
 .jg-article--page .jg-prose > p:first-of-type::first-letter { float: none; margin: 0; font: inherit; color: inherit; }
 .jg-article--page .jg-article__head { max-width: calc(680px + var(--gutter) * 2); padding-bottom: clamp(20px, 3vw, 32px); }
 .jg-article--page { padding-bottom: var(--s5); }
+
+/* ---------- Footer contact ---------- */
+.jg-footer__contact a { font-family: var(--font-display); font-size: 18px; font-weight: 600; color: #fff; text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.jg-footer__contact a:hover { color: var(--accent); }

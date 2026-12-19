@@ -28,6 +28,7 @@ defined( 'ABSPATH' ) || exit;
 				<span class="jg-brand__word">Just Good<span class="jg-brand__dot" aria-hidden="true">.</span></span>
 			</a>
 			<p class="jg-footer__about"><?php echo esc_html( get_bloginfo( 'description' ) ? get_bloginfo( 'description' ) : 'Useful stories for a good life: travel, health, tech and advice.' ); ?></p>
+			<p class="jg-footer__contact"><a href="mailto:<?php echo esc_attr( jg_contact_email() ); ?>"><?php echo esc_html( jg_contact_email() ); ?></a></p>
 		</div>
 
 		<div class="jg-footer__cols">

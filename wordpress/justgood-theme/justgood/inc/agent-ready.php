@@ -1023,3 +1023,62 @@ function jg_webmcp_assets() {
 	wp_add_inline_script( 'justgood-webmcp', 'window.JG_AGENT = ' . wp_json_encode( $cfg, JSON_UNESCAPED_SLASHES ) . ';', 'before' );
 }
 add_action( 'wp_enqueue_scripts', 'jg_webmcp_assets' );
+
+
+/* ==========================================================================
+   Trust signals: health note, author box, author address
+   ========================================================================== */
+
+/**
+ * The health note shown under health-related stories.
+ *
+ * @return string
+ */
+function jg_health_note_text() {
+	return 'This article is general information, not medical advice. If you have pain, an injury or a health condition, talk to a doctor or physical therapist before starting a new routine.';
+}
+
+/**
+ * Whether the current story gets the health note: every Health story, plus any
+ * story flagged with the jg_health_note post meta.
+ *
+ * @param int|null $post_id Post ID.
+ * @return bool
+ */
+function jg_needs_health_note( $post_id = null ) {
+	$post_id = $post_id ? $post_id : get_the_ID();
+	$cat     = jg_primary_category( $post_id );
+	return ( $cat && 'health' === $cat->slug ) || (bool) get_post_meta( $post_id, 'jg_health_note', true );
+}
+
+/**
+ * The author box under every story.
+ */
+function jg_author_box() {
+	$name = get_the_author();
+	?>
+	<aside class="jg-authorbox" aria-label="<?php esc_attr_e( 'About the author', 'justgood' ); ?>">
+		<p class="jg-authorbox__name"><?php echo esc_html( $name ); ?></p>
+		<p class="jg-authorbox__bio">
+			<?php
+			echo esc_html(
+				$name . ' writes Just Good. He worked in television news, has lived and worked in Asia since 2010, and trains with kettlebells. He is not a doctor, physical therapist or financial adviser, and posts on health and money link to their sources.'
+			);
+			?>
+		</p>
+		<a class="jg-authorbox__link" href="<?php echo esc_url( home_url( '/about/' ) ); ?>"><?php esc_html_e( 'More about Just Good', 'justgood' ); ?></a>
+	</aside>
+	<?php
+}
+
+/**
+ * Old author address redirects to the new one (301).
+ */
+function jg_old_author_redirect() {
+	$path = isset( $_SERVER['REQUEST_URI'] ) ? wp_parse_url( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ), PHP_URL_PATH ) : '';
+	if ( 0 === strpos( (string) $path, '/author/justgoodjack' ) ) {
+		wp_safe_redirect( home_url( '/author/justin-goode/' ), 301 );
+		exit;
+	}
+}
+add_action( 'init', 'jg_old_author_redirect', 1 );

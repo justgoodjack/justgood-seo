@@ -26,6 +26,7 @@ while ( have_posts() ) :
 			<p class="jg-article__byline">
 				<span><?php esc_html_e( 'By', 'justgood' ); ?> <a href="<?php echo esc_url( get_author_posts_url( get_the_author_meta( 'ID' ) ) ); ?>"><?php the_author(); ?></a></span>
 				<time datetime="<?php echo esc_attr( get_the_date( 'c' ) ); ?>"><?php echo esc_html( get_the_date( 'F j, Y' ) ); ?></time>
+				<time datetime="<?php echo esc_attr( get_the_modified_date( 'c' ) ); ?>"><?php esc_html_e( 'Last updated', 'justgood' ); ?> <?php echo esc_html( get_the_modified_date( 'F j, Y' ) ); ?></time>
 				<span><?php echo esc_html( jg_reading_minutes() ); ?> min read</span>
 			</p>
 		</header>
@@ -66,10 +67,12 @@ while ( have_posts() ) :
 					<?php endforeach; ?>
 				</ul>
 			<?php endif; ?>
-			<?php if ( $jg_cat && 'health' === $jg_cat->slug ) : ?>
-				<p class="jg-note"><?php esc_html_e( 'This story is general information, not medical advice. Talk to a doctor about your own health.', 'justgood' ); ?></p>
+			<?php if ( jg_needs_health_note() ) : ?>
+				<p class="jg-note"><?php echo esc_html( jg_health_note_text() ); ?></p>
 			<?php endif; ?>
 		</footer>
+
+		<?php jg_author_box(); ?>
 
 		<?php if ( comments_open() || get_comments_number() ) : ?>
 			<div class="jg-comments-wrap"><?php comments_template(); ?></div>

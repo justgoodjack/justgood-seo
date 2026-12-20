@@ -1062,7 +1062,7 @@ function jg_author_box() {
 		<p class="jg-authorbox__bio">
 			<?php
 			echo esc_html(
-				$name . ' writes Just Good. He worked in television news, has lived and worked in Asia since 2010, and trains with kettlebells. He is not a doctor, physical therapist or financial adviser, and posts on health and money link to their sources.'
+				$name . ' writes Just Good. He worked in television news, has lived and worked in Asia since 2009, and trains with kettlebells. He is not a doctor, physical therapist or financial adviser, and posts on health and money link to their sources.'
 			);
 			?>
 		</p>

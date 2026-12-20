@@ -1,13 +1,13 @@
 # Drafts for the week of 2026-12-21
 
-Nothing here is published. You review each draft, then schedule it in WordPress.
+These four posts are scheduled in WordPress (09:00 Korea time, which is 00:00 on the site's UTC clock). The files here are the source copies. If you edit a post in WordPress, the live text wins.
 
 | Date | Title | Column | Status |
 |---|---|---|---|
-| Mon 2026-12-21 | Budget Airline Economy for Tall Passengers: Seats and Bags | Travel | Draft written, waiting for your review |
-| Wed 2026-12-23 | A Huberman Morning Routine, Adapted for the Gym | Health | Draft written, short (about 1,130 words), needs more from you |
-| Sat 2026-12-26 (Fri 12-25 is a holiday) | The Apps I Use Every Week Living in South Korea | Tech | Draft written, short (about 1,050 words), needs more from you |
-| Sun 2026-12-27 | Teaching in South Korea as a Career Break: What to Know | Advice | Draft written, waiting for your review |
+| Mon 2026-12-21 09:00 KST | Tall Passenger on a Budget Airline: Seats and Bags | Travel | Scheduled in WordPress (post 314) |
+| Wed 2026-12-23 09:00 KST | Huberman Morning Routine: My Gym Version | Health | Scheduled in WordPress (post 316) |
+| Sat 2026-12-26 09:00 KST | Korea Apps I Use Every Week as a Resident | Tech | Scheduled in WordPress (post 317) |
+| Sun 2026-12-27 09:00 KST | Teaching in South Korea as a Career Break: What to Know | Advice | Scheduled in WordPress (post 315) |
 
 ## Publish in date order
 

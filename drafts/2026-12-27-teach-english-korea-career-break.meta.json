@@ -37,15 +37,19 @@
   "images": [
     {
       "description": "Your own photo of a notebook or app page with Korean vocabulary you are actually studying, next to a coffee. Stock fallback: an open notebook with handwritten Korean and English words.",
-      "altText": "Open notebook with handwritten Korean vocabulary and English translations beside a cup of coffee on a small desk",
-      "caption": "A small daily habit beats an intense week.",
-      "creditIfStock": "Add the photographer and Adobe Stock credit here if stock is used"
+      "altText": "Teacher gesturing at the front of a classroom while students in white uniforms raise their hands",
+      "caption": "Asking questions in class is where language learning starts to pay off. Photo: Adobe Stock.",
+      "creditIfStock": "Adobe Stock, asset 301427602, licensed 2026-12-20",
+      "mediaLibraryId": 322,
+      "file": "classroom-teacher-students-raising-hands.jpg"
     },
     {
       "description": "Your own photo of a quiet street in the Korean town where you live, morning light, no recognizable faces. Stock fallback: a residential street with small apartment buildings.",
-      "altText": "Quiet residential street in a Korean town in the morning with small apartment buildings and a few parked cars",
-      "caption": "A quiet street in a Korean town.",
-      "creditIfStock": "Add credit here if stock is used"
+      "altText": "Traditional tiled-roof houses in a Seoul neighborhood with N Seoul Tower on the hill behind",
+      "caption": "Traditional houses in Seoul, with N Seoul Tower on the hill beyond. Photo: Adobe Stock.",
+      "creditIfStock": "Adobe Stock, asset 319072163, licensed 2026-12-20",
+      "mediaLibraryId": 324,
+      "file": "seoul-traditional-houses-n-seoul-tower.jpg"
     }
   ],
   "userAnswersUsed": [
@@ -111,5 +115,6 @@
       "career break",
       "expat life"
     ]
-  }
+  },
+  "featuredImageMediaId": 322
 }

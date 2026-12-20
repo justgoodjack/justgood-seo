@@ -27,15 +27,19 @@
   "images": [
     {
       "description": "Your own photo from an aisle seat looking down the cabin toward the exit row. Stock fallback: a plain narrow-body economy cabin, no people posing.",
-      "altText": "View down the aisle of a narrow-body airplane toward the exit row, with an empty row of seats and an overhead bin on each side",
-      "caption": "An aisle gives a tall passenger room to stand up without disturbing a neighbor.",
-      "creditIfStock": "Add the photographer and Adobe Stock credit here if stock is used"
+      "altText": "View down the aisle of a narrow-body passenger jet with rows of empty economy seats and an exit sign overhead",
+      "caption": "An aisle gives a tall passenger room to stand up without disturbing a neighbor. Photo: Adobe Stock.",
+      "creditIfStock": "Adobe Stock, asset 424131028, licensed 2026-12-20",
+      "mediaLibraryId": 319,
+      "file": "narrow-body-airplane-cabin-aisle-economy-seats.jpg"
     },
     {
       "description": "Your own photo of your carry-on and personal bag hanging from a luggage scale or on a bathroom scale. Shoot it at home before a trip.",
-      "altText": "Packed backpack and a small personal bag hanging from a luggage scale showing the combined weight before a flight",
-      "caption": "Weigh the cabin bag and the personal item together, because AirAsia's 7 kg limit covers both.",
-      "creditIfStock": "Add credit here if stock is used"
+      "altText": "Traveler placing a green backpack on the weighing belt at an airport check-in desk",
+      "caption": "Weigh the cabin bag and the personal item together, because AirAsia's 7 kg limit covers both. Photo: Adobe Stock.",
+      "creditIfStock": "Adobe Stock, asset 997300891, licensed 2026-12-20",
+      "mediaLibraryId": 321,
+      "file": "traveler-backpack-airport-check-in-scale.jpg"
     }
   ],
   "userAnswersUsed": [
@@ -96,5 +100,6 @@
       "carry-on",
       "economy class"
     ]
-  }
+  },
+  "featuredImageMediaId": 319
 }

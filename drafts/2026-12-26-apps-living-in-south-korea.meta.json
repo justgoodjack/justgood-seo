@@ -32,15 +32,19 @@
   "images": [
     {
       "description": "Your own photo of your phone's home screen or app folder with the Korea apps, nothing private visible. Stock fallback: a phone on a cafe table.",
-      "altText": "Smartphone home screen with messaging, map, taxi, banking and delivery app icons in a folder on a cafe table",
-      "caption": "A short list of apps does most of the work.",
-      "creditIfStock": "Add the photographer and Adobe Stock credit here if stock is used"
+      "altText": "Hand holding a smartphone beside a QR code payment sign on a cafe table",
+      "caption": "A phone does most of the work, from payments to maps. Photo: Adobe Stock.",
+      "creditIfStock": "Adobe Stock, asset 616072873, licensed 2026-12-20",
+      "mediaLibraryId": 325,
+      "file": "smartphone-qr-code-payment-cafe-table.jpg"
     },
     {
       "description": "Your own photo of a Seoul subway platform. Stock fallback: a platform with a train arriving.",
-      "altText": "Subway station platform in Seoul with a train arriving and commuters waiting behind the platform doors",
-      "caption": "A transit app does most of the work in a city like Seoul.",
-      "creditIfStock": "Add the photographer and Adobe Stock credit here if stock is used"
+      "altText": "Seoul subway platform with glass platform screen doors along the tracks",
+      "caption": "A transit app does most of the work in a city like Seoul. Photo: Adobe Stock.",
+      "creditIfStock": "Adobe Stock, asset 577286396, licensed 2026-12-20",
+      "mediaLibraryId": 323,
+      "file": "seoul-subway-platform-screen-doors.jpg"
     }
   ],
   "userAnswersUsed": [
@@ -96,5 +100,6 @@
       "Coupang",
       "expat apps"
     ]
-  }
+  },
+  "featuredImageMediaId": 325
 }

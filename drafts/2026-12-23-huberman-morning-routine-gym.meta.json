@@ -27,15 +27,19 @@
   "images": [
     {
       "description": "Your own photo of the walk you take in the morning, low sun, no recognizable faces. Stock fallback: a quiet street in early morning light.",
-      "altText": "Person walking on a quiet street in early morning light with low sun behind the buildings",
-      "caption": "Morning light is the cheapest part of the routine to test.",
-      "creditIfStock": "Add the photographer and Adobe Stock credit here if stock is used"
+      "altText": "Close view of a walker's sneakers on a sunlit town street in the morning",
+      "caption": "Morning light is the cheapest part of the routine to test. Photo: Adobe Stock.",
+      "creditIfStock": "Adobe Stock, asset 102391155, licensed 2026-12-20",
+      "mediaLibraryId": 318,
+      "file": "morning-walk-sneakers-sunlit-street.jpg"
     },
     {
       "description": "Your own photo of your gym early in the morning. Stock fallback: an empty gym floor with a barbell rack and dumbbells.",
-      "altText": "Empty gym floor with a barbell rack and dumbbells in early morning light before anyone arrives",
-      "caption": "The training happens in the gym, the rest of the sequence stays the same.",
-      "creditIfStock": "Add the photographer and Adobe Stock credit here if stock is used"
+      "altText": "Rows of dumbbells on racks in a gym with weight machines behind them",
+      "caption": "The training happens in the gym, the rest of the sequence stays the same. Photo: Adobe Stock.",
+      "creditIfStock": "Adobe Stock, asset 262723492, licensed 2026-12-20",
+      "mediaLibraryId": 320,
+      "file": "gym-dumbbell-racks-weight-machines.jpg"
     }
   ],
   "userAnswersUsed": [
@@ -88,5 +92,6 @@
       "gym training",
       "caffeine"
     ]
-  }
+  },
+  "featuredImageMediaId": 318
 }

@@ -1,0 +1,100 @@
+{
+  "title": "Tall Passenger on a Budget Airline: Seats and Bags",
+  "seoTitle": "Tall Passenger on a Budget Airline: Seats and Bags",
+  "slug": "tall-passenger-budget-airline-economy",
+  "metaDescription": "A tall passenger's guide to budget airline economy seats: AirAsia legroom numbers, cabin bag math and Frontier fees. Check before you book.",
+  "focusKeyword": "tall passenger",
+  "category": "Travel",
+  "publishDate": "2026-12-21",
+  "publishTime": "09:00 local",
+  "sources": [
+    {
+      "title": "Travel Advisory: AirAsia cabin baggage guidelines for a smoother journey (AirAsia Newsroom, dated 8 August 2024)",
+      "url": "https://newsroom.airasia.com/news/travel-advisory-airasia-cabin-baggage-guidelines",
+      "checkedOn": "2026-12-19"
+    },
+    {
+      "title": "Seats (AirAsia)",
+      "url": "https://www.airasia.com/aa/about-us/en/gb/seats.html",
+      "checkedOn": "2026-12-19"
+    },
+    {
+      "title": "Bag Options (Frontier Airlines)",
+      "url": "https://www.flyfrontier.com/travel-information/baggage/",
+      "checkedOn": "2026-12-19"
+    }
+  ],
+  "images": [
+    {
+      "description": "Your own photo from an aisle seat looking down the cabin toward the exit row. Stock fallback: a plain narrow-body economy cabin, no people posing.",
+      "altText": "View down the aisle of a narrow-body airplane toward the exit row, with an empty row of seats and an overhead bin on each side",
+      "caption": "An aisle gives a tall passenger room to stand up without disturbing a neighbor.",
+      "creditIfStock": "Add the photographer and Adobe Stock credit here if stock is used"
+    },
+    {
+      "description": "Your own photo of your carry-on and personal bag hanging from a luggage scale or on a bathroom scale. Shoot it at home before a trip.",
+      "altText": "Packed backpack and a small personal bag hanging from a luggage scale showing the combined weight before a flight",
+      "caption": "Weigh the cabin bag and the personal item together, because AirAsia's 7 kg limit covers both.",
+      "creditIfStock": "Add credit here if stock is used"
+    }
+  ],
+  "userAnswersUsed": [
+    "Q1 (AirAsia is favorite, Korea to Kuala Lumpur, quality for cost is high): the My take box",
+    "Q2 (usually an aisle to stand and stretch without bothering people; bulkhead or exit row if lucky): My take box and the 'Why I take the aisle' section",
+    "Q3 (keeps as much as possible as carry-on on short hops, avoids overpacking, airlines charge a la carte): My take box and the AirAsia cabin bag section",
+    "Q4 (Frontier: uncomfortable seats, ridiculous baggage prices, will never fly them again): 'The mistake I will not repeat' section",
+    "Q5 (bathroom breaks as an excuse to stand, stretch knees, toe touches): 'Staying loose' section"
+  ],
+  "selfAudit": {
+    "checker": "SEO 97, GEO 100, Quality 100, 1,717 words. Required checks all pass (no invented, feedback, credential, absolute, take, em dash, alt or title problems). Lint: 0. Em dashes: 0. Remaining guidance misses: title-number only (a number in the title was not forced).",
+    "unsupportedFirstPersonFlags": "The checker flags 4 sentences (carry-on habit, bathroom breaks, toe touches, 'not a doctor'). The first three come directly from the user's answers Q3 and Q5; 'I am not a doctor' is true per the author box and disclaimers. All four are intentional.",
+    "adsenseChecklist": [
+      "Specific to the author: partly. The AirAsia, Frontier and aisle statements are his; the seat and bag numbers synthesise three official pages into one decision guide.",
+      "Next action for the reader: yes, a five-step check before booking.",
+      "Facts sourced and dated: yes, each fee and rule has a source and a check date. No AirAsia seat fee is quoted because the page lists none.",
+      "Filler: none known; sections each carry numbers.",
+      "Different structure from the other posts: yes (no table, no 'Why' opener, no generic FAQ H2)."
+    ],
+    "honestWeaknesses": [
+      "The author's own material is thin: five short answers, no legroom figures, no seat fee amounts, no named route or airline comparison beyond AirAsia and Frontier. The article leans on the official numbers to reach length. Two more real details (how much legroom you actually get on AirAsia, what a seat costs you) would make it stronger.",
+      "The AirAsia baggage advisory is dated 8 August 2024. I could not find a newer version, so the rules may have changed.",
+      "I could not read the CDC page (the host blocked automated access), so the article makes no claim about blood clots or how often to move, and tells readers to ask a doctor.",
+      "The inference that first-row and exit-row passengers cannot use under-seat storage because there is no seat in front is mine, labelled as a reading, not AirAsia's statement.",
+      "The Frontier carry-on price is not quoted because Frontier says it varies by date and purchase time and points to its Bag Price Checker."
+    ]
+  },
+  "secondaryKeywords": [
+    "budget airline economy seat tall passenger",
+    "AirAsia cabin baggage",
+    "AirAsia seat legroom"
+  ],
+  "tags": [
+    "budget airlines",
+    "tall travelers",
+    "AirAsia",
+    "carry-on",
+    "economy class"
+  ],
+  "excerpt": "What AirAsia publishes about legroom and cabin bags, what Frontier charges for a bag, and how a tall passenger can choose a seat on a budget airline.",
+  "internalLinks": [
+    "https://justgoodworld.com/jet-lag-plan-long-haul/",
+    "https://justgoodworld.com/carry-on-packing-two-weeks/"
+  ],
+  "rankMath": {
+    "seoTitle": "Tall Passenger on a Budget Airline: Seats and Bags",
+    "metaDescription": "A tall passenger's guide to budget airline economy seats: AirAsia legroom numbers, cabin bag math and Frontier fees. Check before you book.",
+    "focusKeyword": "tall passenger",
+    "robots": "index, follow (leave Rank Math defaults)",
+    "canonical": "leave blank (Rank Math sets the post URL)",
+    "schema": "Article (Rank Math default for posts). The question headings are plain headings; no FAQ block is needed.",
+    "social": "Leave title and description blank to inherit. Set the featured image, because Open Graph uses it.",
+    "featuredImage": "Use image 1. Rank Math and social shares need one, and it needs descriptive alt text.",
+    "wordpressTags": [
+      "budget airlines",
+      "tall travelers",
+      "AirAsia",
+      "carry-on",
+      "economy class"
+    ]
+  }
+}

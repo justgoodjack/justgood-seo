@@ -1,0 +1,92 @@
+{
+  "title": "Huberman Morning Routine: My Gym Version",
+  "seoTitle": "Huberman Morning Routine: My Gym Version",
+  "slug": "huberman-morning-routine-gym",
+  "metaDescription": "How I follow a Huberman morning routine with the gym instead of rucking: sunlight, water, caffeine timing and who should ask a doctor first.",
+  "focusKeyword": "huberman morning routine",
+  "category": "Health",
+  "publishDate": "2026-12-23",
+  "publishTime": "09:00 local",
+  "sources": [
+    {
+      "title": "Essentials: Maximize Productivity, Physical & Mental Health With Daily Tools (Huberman Lab, 2025-05-22)",
+      "url": "https://www.hubermanlab.com/episode/essentials-maximize-productivity-physical-mental-health-with-daily-tools",
+      "checkedOn": "2026-12-19"
+    },
+    {
+      "title": "Foundational Fitness Protocol (Huberman Lab)",
+      "url": "https://www.hubermanlab.com/foundational-fitness-protocol",
+      "checkedOn": "2026-12-19"
+    },
+    {
+      "title": "Circadian Rhythms (National Institute of General Medical Sciences)",
+      "url": "https://www.nigms.nih.gov/education/fact-sheets/Pages/circadian-rhythms.aspx",
+      "checkedOn": "2026-12-19"
+    }
+  ],
+  "images": [
+    {
+      "description": "Your own photo of the walk you take in the morning, low sun, no recognizable faces. Stock fallback: a quiet street in early morning light.",
+      "altText": "Person walking on a quiet street in early morning light with low sun behind the buildings",
+      "caption": "Morning light is the cheapest part of the routine to test.",
+      "creditIfStock": "Add the photographer and Adobe Stock credit here if stock is used"
+    },
+    {
+      "description": "Your own photo of your gym early in the morning. Stock fallback: an empty gym floor with a barbell rack and dumbbells.",
+      "altText": "Empty gym floor with a barbell rack and dumbbells in early morning light before anyone arrives",
+      "caption": "The training happens in the gym, the rest of the sequence stays the same.",
+      "creditIfStock": "Add the photographer and Adobe Stock credit here if stock is used"
+    }
+  ],
+  "userAnswersUsed": [
+    "Morning pages answer (replaced by the Huberman routine): follows Huberman's morning routine with a modified version for exercise, no rucking, all work inside the gym including cardio and weights, keeps sunlight, electrolytes and the rest, worked great for him: opening, My take box, and 'What I change' section"
+  ],
+  "selfAudit": {
+    "checker": "SEO 97, GEO 100, Quality 100, about 1,290 words. Required checks all pass (no invented, feedback, credential, absolute, take, em dash, alt or title problems). Lint: 0. Em dashes: 0. Remaining guidance misses: title-number only.",
+    "unsupportedFirstPersonFlags": "The checker flags 7 sentences, all restating the author's own answer (follows the routine, swaps rucking for the gym, keeps sunlight and electrolytes, it worked great). None adds anything beyond the answer.",
+    "toConfirmWithAuthor": [
+      "The planned topic was morning pages (notebook habit). The answer was about the Huberman morning routine, so the article is about that. Confirm that is the topic you want.",
+      "Rucking is the author's description of part of Huberman's routine. I could not find rucking on the Huberman pages I read (the weekly schedule is in a PDF I did not open), so the article only says the author leaves out the rucking part and does not claim Huberman prescribes it."
+    ],
+    "honestWeaknesses": [
+      "Too short and too thin on the author's own material: no wake time, no gym schedule, no cardio or weights detail, no measurable result, no description of what 'worked great' means. Five concrete details would fix that: wake time, when and how long you train, what cardio you do, what you drink and when, one change you noticed.",
+      "Most of the facts are Huberman's own claims, attributed to him. The only independent source is the NIGMS circadian rhythms page, which supports the general idea of morning light but not the specific numbers, salt or caffeine delay. The article says so.",
+      "Health topic with specific protocols: includes the full health note and 'ask a doctor' section. A reviewer may still treat it as health content that needs strong sourcing.",
+      "Supplements on Huberman's page are deliberately not covered."
+    ]
+  },
+  "secondaryKeywords": [
+    "morning light routine",
+    "delay caffeine morning",
+    "circadian rhythm morning"
+  ],
+  "tags": [
+    "morning routine",
+    "Huberman",
+    "circadian rhythm",
+    "gym training",
+    "caffeine"
+  ],
+  "excerpt": "The Huberman morning routine as he publishes it, what changes when the training happens in the gym instead of rucking, and what the science does and does not back.",
+  "internalLinks": [
+    "https://justgoodworld.com/realistic-sleep-hygiene-schedule-that/",
+    "https://justgoodworld.com/morning-mobility-routine-10-minutes/"
+  ],
+  "rankMath": {
+    "seoTitle": "Huberman Morning Routine: My Gym Version",
+    "metaDescription": "How I follow a Huberman morning routine with the gym instead of rucking: sunlight, water, caffeine timing and who should ask a doctor first.",
+    "focusKeyword": "huberman morning routine",
+    "robots": "index, follow (leave Rank Math defaults)",
+    "canonical": "leave blank (Rank Math sets the post URL)",
+    "schema": "Article (Rank Math default for posts). The question headings are plain headings; no FAQ block is needed.",
+    "social": "Leave title and description blank to inherit. Set the featured image, because Open Graph uses it.",
+    "featuredImage": "Use image 1. Rank Math and social shares need one, and it needs descriptive alt text.",
+    "wordpressTags": [
+      "morning routine",
+      "Huberman",
+      "circadian rhythm",
+      "gym training",
+      "caffeine"
+    ]
+  }
+}

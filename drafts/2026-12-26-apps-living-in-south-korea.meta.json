@@ -1,0 +1,100 @@
+{
+  "title": "Korea Apps I Use Every Week as a Resident",
+  "seoTitle": "Korea Apps I Use Every Week as a Resident",
+  "slug": "korea-apps-i-use-weekly",
+  "metaDescription": "The Korea apps I use every week, from KakaoTalk to Toss and Coupang, plus what to check as a foreigner before you rely on any of them.",
+  "focusKeyword": "korea apps",
+  "category": "Tech",
+  "publishDate": "2026-12-26",
+  "publishTime": "09:00 local (Fri 12-25 is a holiday, moved to Sat 12-26 unless you say otherwise)",
+  "sources": [
+    {
+      "title": "A Guide to Using a Finance App Without Knowing Korean (Toss Feed, 2026-03-20)",
+      "url": "https://toss.im/tossfeed/article/korealifehacks-2-en",
+      "checkedOn": "2026-12-19"
+    },
+    {
+      "title": "Korea conditionally approves Google request to export map data (The Korea Times, 2026-02-27)",
+      "url": "https://www.koreatimes.co.kr/business/companies/20260227/korea-conditionally-approves-google-request-to-export-map-data",
+      "checkedOn": "2026-12-19"
+    },
+    {
+      "title": "Coupang introduces English app for foreign customers (The Korea Times, 2025-05-06)",
+      "url": "https://www.koreatimes.co.kr/southkorea/globalcommunity/20250506/coupang-introduces-english-app-for-foreign-customers-in-korea",
+      "checkedOn": "2026-12-19"
+    },
+    {
+      "title": "Kakao T (App Store listing, Kakao Mobility Corp.)",
+      "url": "https://apps.apple.com/sg/app/kakao-t/id981110422",
+      "checkedOn": "2026-12-19"
+    }
+  ],
+  "images": [
+    {
+      "description": "Your own photo of your phone's home screen or app folder with the Korea apps, nothing private visible. Stock fallback: a phone on a cafe table.",
+      "altText": "Smartphone home screen with messaging, map, taxi, banking and delivery app icons in a folder on a cafe table",
+      "caption": "A short list of apps does most of the work.",
+      "creditIfStock": "Add the photographer and Adobe Stock credit here if stock is used"
+    },
+    {
+      "description": "Your own photo of a Seoul subway platform. Stock fallback: a platform with a train arriving.",
+      "altText": "Subway station platform in Seoul with a train arriving and commuters waiting behind the platform doors",
+      "caption": "A transit app does most of the work in a city like Seoul.",
+      "creditIfStock": "Add the photographer and Adobe Stock credit here if stock is used"
+    }
+  ],
+  "userAnswersUsed": [
+    "KakaoTalk is the most necessary app, it is how people communicate, most people do not use WhatsApp unless friends or business overseas: opening, My take box, KakaoTalk section",
+    "Kakao Maps, Kakao Subway, KakaoTaxi, Kakao Banking exists but not used: 'Getting around' and 'Toss' sections",
+    "Toss connects all bank accounts and credit cards, pays bills, buys things, most finances live there, no native banking apps: My take box and 'Toss' section",
+    "Coupang is like Amazon, Coupang Eats like Uber Eats: 'Coupang' section",
+    "Spotify and Netflix and other international apps: 'The apps that do not change' section"
+  ],
+  "selfAudit": {
+    "checker": "SEO 91, GEO 100, Quality 100, about 1,160 words. Required checks all pass (no invented, feedback, credential, absolute, take, em dash, alt or title problems). Lint: 0. Em dashes: 0. Remaining guidance misses: title-number and internal (no relevant existing post to link; the Advice post on 12-27 will link back to this one).",
+    "unsupportedFirstPersonFlags": "The checker flags 8 sentences, all restating the author's answers (Toss, Kakao Banking, Coupang, Spotify and Netflix). None adds anything beyond the answers.",
+    "toConfirmWithAuthor": [
+      "Date: Fri 12-25 is a holiday, so the draft is dated Sat 12-26. Tell me if you want 12-25.",
+      "Your answer calls the taxi app 'KakaoTaxi'. The app on the App Store is 'Kakao T', so the draft says Kakao T, the app that includes the taxi service. Confirm that is the one you use.",
+      "Whether you use the iPhone or Android version (the sources are App Store pages)."
+    ],
+    "honestWeaknesses": [
+      "Too short: about 1,050 words. No personal detail on how you use each app, what went wrong, what changed over the years, or what you would install first. Five details would fix that: one thing that failed you, how you paid for a taxi as a foreigner, what Toss replaced, one Kakao feature you did not expect, and what you would warn a newcomer about.",
+      "Kakao Map, Kakao Subway, KakaoTalk and Kakao Banking claims are the author's own and are not backed by an official source I could read. The Toss and Kakao T parts use the company's own pages, which are promotional.",
+      "I did not verify Coupang Eats in English, the Kakao T foreign card rule, or when Google Maps will work fully in Korea. The draft says so.",
+      "The TechCrunch article on Google Maps was blocked (403), so only The Korea Times report is cited."
+    ]
+  },
+  "secondaryKeywords": [
+    "apps for living in south korea",
+    "KakaoTalk",
+    "Toss app foreigners",
+    "Coupang English"
+  ],
+  "tags": [
+    "South Korea",
+    "KakaoTalk",
+    "Toss",
+    "Coupang",
+    "expat apps"
+  ],
+  "excerpt": "The handful of Korean apps that run daily life here, what each is for, and what the official sources say about using them as a foreigner.",
+  "internalLinks": [],
+  "rankMath": {
+    "seoTitle": "Korea Apps I Use Every Week as a Resident",
+    "metaDescription": "The Korea apps I use every week, from KakaoTalk to Toss and Coupang, plus what to check as a foreigner before you rely on any of them.",
+    "focusKeyword": "korea apps",
+    "robots": "index, follow (leave Rank Math defaults)",
+    "canonical": "leave blank (Rank Math sets the post URL)",
+    "schema": "Article (Rank Math default for posts). The question headings are plain headings; no FAQ block is needed.",
+    "social": "Leave title and description blank to inherit. Set the featured image, because Open Graph uses it.",
+    "featuredImage": "Use image 1. Rank Math and social shares need one, and it needs descriptive alt text.",
+    "wordpressTags": [
+      "South Korea",
+      "KakaoTalk",
+      "Toss",
+      "Coupang",
+      "expat apps"
+    ]
+  }
+}

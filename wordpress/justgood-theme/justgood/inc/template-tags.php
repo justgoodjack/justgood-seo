@@ -242,12 +242,33 @@ function jg_nav_fallback() {
 	echo '<ul class="jg-nav__list">';
 	foreach ( jg_columns() as $slug ) {
 		$cat = get_category_by_slug( $slug );
-		if ( $cat ) {
+		if ( $cat && $cat->count > 0 ) {
 			printf( '<li class="col-%1$s" data-col="%1$s"><a href="%2$s">%3$s</a></li>', esc_attr( $slug ), esc_url( get_category_link( $cat ) ), esc_html( $cat->name ) );
 		}
 	}
 	echo '</ul>';
 }
+
+/**
+ * Hide columns that have no published stories yet from the menus, so nobody
+ * lands on an empty page. They come back by themselves with the first story.
+ *
+ * @param WP_Post[] $items Menu items.
+ * @return WP_Post[]
+ */
+function jg_hide_empty_columns( $items ) {
+	return array_filter(
+		$items,
+		function ( $item ) {
+			if ( 'category' !== $item->object ) {
+				return true;
+			}
+			$cat = get_category( (int) $item->object_id );
+			return $cat && ! is_wp_error( $cat ) && $cat->count > 0;
+		}
+	);
+}
+add_filter( 'wp_nav_menu_objects', 'jg_hide_empty_columns' );
 
 /**
  * Tag column menu items with their column slug so each picks up its world color.

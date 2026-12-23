@@ -3,6 +3,7 @@
 // Critical issues block approval and publishing. Polish issues are shown but do not block.
 import { checkSeo, HARD_CHECKS, plain } from "./seoCheck";
 import { getTake } from "./take";
+import { editorialIssues } from "./editorial";
 
 export interface GateIssue { id: string; label: string; detail: string }
 export interface GateResult { ok: boolean; critical: GateIssue[]; polish: GateIssue[] }
@@ -62,6 +63,8 @@ export function runGate(a: GateInput, o: GateOptions = {}): GateResult {
   }
   if (/^\s*discover\b/i.test(a.metaDesc)) polish.push({ id: "meta-discover", label: "Description starts with 'Discover'", detail: "Write a plain, specific description." });
   if (plain(a.html).split(/\s+/).length < 500) polish.push({ id: "thin", label: "Under 500 words", detail: "Thin pages are the pattern that gets sites rejected." });
+
+  for (const e of editorialIssues({ title: a.title, html: a.html }, { keyword: o.keyword, domain: o.domain })) (e.critical ? critical : polish).push({ id: e.id, label: e.label, detail: e.detail });
 
   const take = getTake(a.html);
   if (take.length < 40 && !critical.some((c) => c.id === "take")) critical.push({ id: "take", label: "Your real take", detail: "No take attached." });

@@ -6,7 +6,7 @@ import { validateLinks } from "./linkRules";
 import { enforceSeo } from "./seoFix";
 
 // Checks a model edit can reasonably fix. Length-type issues are left alone to avoid bloating the article.
-const FIXABLE = new Set(["kw-intro", "kw-subheading", "kw-density", "answer-first", "opening", "faq", "structure", "cited", "facts", "external", "paragraphs", "subheadings", "invented", "feedback", "credential", "absolute"]);
+const FIXABLE = new Set(["stuffing", "kw-intro", "answer-first", "opening", "cited", "facts", "external", "paragraphs", "subheadings", "invented", "feedback", "credential", "absolute"]);
 
 export interface ReviseResult { html: string; metaDesc: string; rounds: number; before: number; after: number; remaining: Check[] }
 

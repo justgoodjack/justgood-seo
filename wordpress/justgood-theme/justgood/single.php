@@ -26,7 +26,9 @@ while ( have_posts() ) :
 			<p class="jg-article__byline">
 				<span><?php esc_html_e( 'By', 'justgood' ); ?> <a href="<?php echo esc_url( get_author_posts_url( get_the_author_meta( 'ID' ) ) ); ?>"><?php the_author(); ?></a></span>
 				<time datetime="<?php echo esc_attr( get_the_date( 'c' ) ); ?>"><?php echo esc_html( get_the_date( 'F j, Y' ) ); ?></time>
+				<?php if ( get_the_modified_date( 'Y-m-d' ) > get_the_date( 'Y-m-d' ) ) : // Scheduled posts are edited before they go live. ?>
 				<time datetime="<?php echo esc_attr( get_the_modified_date( 'c' ) ); ?>"><?php esc_html_e( 'Last updated', 'justgood' ); ?> <?php echo esc_html( get_the_modified_date( 'F j, Y' ) ); ?></time>
+				<?php endif; ?>
 				<span><?php echo esc_html( jg_reading_minutes() ); ?> min read</span>
 			</p>
 		</header>

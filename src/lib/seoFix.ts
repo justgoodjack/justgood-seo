@@ -43,7 +43,6 @@ export function enforceSeo(d: Fixable, keyword: string): Fixable {
   if (out.slug.length > 75) out.slug = slugFromKeyword(kw);
 
   let meta = out.metaDesc.trim().replace(/\s+/g, " ");
-  if (!hasKw(meta, kw)) meta = `${cap(kw)}: ${meta}`;
   out.metaDesc = trimTo(meta, 155);
 
   // First image gets a description that includes the keyword; any image without one gets a plain description.

@@ -30,11 +30,14 @@ Hard rules:
 - Cite primary sources inline with <a href> links to the real source pages you found. Link text must be descriptive.
 - Output clean semantic HTML only for the body: h2, h3, p, ul, ol, li, table, strong, em, a, blockquote. No h1, no <html>/<body>, no inline styles, no scripts, no markdown.
 - Insert exactly 2 image placeholders as HTML comments in the form <!--IMG: short concrete visual description, no text in image--> directly after the opening answer of two different H2 sections. Never write <img> tags yourself. Descriptions must describe a scene with no writing in it (no signs, placards, posters, books, screens, labels) and must not repeat the article title.
-- Keyword rules (these decide the article's SEO score, follow them exactly):
-  * Use the exact target keyword phrase in the first paragraph (within the first 60 words).
-  * Use the exact phrase, or a close variation, in at least two H2 headings.
-  * Use the exact phrase naturally about once every 120 to 150 words (roughly 10 times in 1,500 words). Never stuff it.
+- Search phrase rules:
+  * The target phrase is what people type, not how people write. Say it in natural English. If the phrase is ungrammatical ("burnout recovery after quitting job"), always write the correct version ("recovering from burnout after you quit a job").
+  * Cover the topic in the opening paragraph and in one or two headings, in your own words.
+  * Never repeat the same phrase more than 4 times in the whole article. Repetition is keyword stuffing, which Google treats as spam.
   * Link to at least 2 trusted outside sources (government, research, major publications) inside the text, plus the internal links you are given.
+  * Link the exact page that supports the claim. Never cite a home page. If you cannot open and check a source, cut the claim instead of admitting you did not check it.
+- If the title promises a number of items, deliver exactly that many. Never mention another article on this blog unless you link to it.
+- Safety: before naming a product, check for recalls and say so if there is one.
 - Readability rules: paragraphs of 2 to 4 sentences (under 90 words), sentences mostly under 20 words, active voice, plain words, short lists where they help.
 - No filler intros ("In today's fast-paced world"), no AI-sounding clichés, no em dashes.
 - Value: every section must contain something a reader cannot get from the first page of search results: a specific number, a named example, a concrete step, a trade-off, or a clear opinion with a reason. Cut generic advice and filler. Prefer "you" over "I".
@@ -83,7 +86,7 @@ Write a complete article of roughly 1,400 to 1,900 words that would deserve to r
 ${linkBlock}
 Respond in EXACTLY this format, nothing before or after:
 ===META===
-{"title": "...(45 to 60 chars, a real headline a person would click, never just the bare keyword; STARTS with the exact keyword when it reads naturally, otherwise contains it; add a number if the topic is a list or a year)", "slug": "3-to-5-meaningful-words-in-kebab-case", "meta_description": "...(140 to 155 chars, contains the exact keyword, states the benefit, ends with a reason to click)", "image_prompt": "...(one sentence describing a hero PHOTO SCENE in this style: ${site.image_style}. Describe only visible subjects, setting, light and mood. Never include the article title or any words, and avoid scenes where writing would appear: no signs, placards, posters, books, screens or labels)", "faq": [{"q": "...", "a": "...(1-3 sentences, plain text)"}]}
+{"title": "...(45 to 60 chars, a real headline a person would click, never just the bare keyword; clearly about the keyword topic, in natural English; use a number only if the article has exactly that many items)", "slug": "3-to-5-meaningful-words-in-kebab-case", "meta_description": "...(140 to 155 chars, says what the reader gets in natural English, ends with a reason to click)", "image_prompt": "...(one sentence describing a hero PHOTO SCENE in this style: ${site.image_style}. Describe only visible subjects, setting, light and mood. Never include the article title or any words, and avoid scenes where writing would appear: no signs, placards, posters, books, screens or labels)", "faq": [{"q": "...", "a": "...(1-3 sentences, plain text)"}]}
 ===BODY===
 <the HTML body>`;
 
@@ -116,8 +119,7 @@ Respond in EXACTLY this format, nothing before or after:
   // The basics never depend on the AI remembering: title, web address, description, links and wording are enforced in code.
   const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
   let title = String(meta.title ?? "").slice(0, 120).trim();
-  if (!title || isRawKeyword(title, keyword)) title = `${cap(keyword)}: What to Know Before You Start`;
-  else if (!title.toLowerCase().includes(keyword.toLowerCase()) && `${cap(keyword)}: ${title}`.length <= 65) title = `${cap(keyword)}: ${title}`;
+  if (!title || isRawKeyword(title, keyword)) title = `${cap(keyword)}: What to Know Before You Start`; // last resort, a person should rename it
   const suffix = site.title_suffix ?? "";
   const seoTitle = fitSeoTitle(title, suffix);
   let slug = slugFromTitle(title, keyword);

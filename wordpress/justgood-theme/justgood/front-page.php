@@ -17,7 +17,7 @@ $jg_cover_ids = array();
 $jg_cols = array();
 foreach ( jg_columns() as $jg_slug ) {
 	$jg_c = get_category_by_slug( $jg_slug );
-	if ( $jg_c ) {
+	if ( $jg_c && $jg_c->count > 0 ) { // An empty column is not shown until it has a story.
 		$jg_cols[ $jg_slug ] = $jg_c;
 	}
 }
@@ -47,7 +47,9 @@ $jg_side = array();
 			// The site tagline: "Smart travel, better health, useful tech, and real advice."
 			echo esc_html__( 'Smart', 'justgood' ) . ' ' . $jg_word( 'travel', __( 'travel', 'justgood' ), ',' ) . ' '; // phpcs:ignore
 			echo esc_html__( 'better', 'justgood' ) . ' ' . $jg_word( 'health', __( 'health', 'justgood' ), ',' ) . ' '; // phpcs:ignore
-			echo esc_html__( 'useful', 'justgood' ) . ' ' . $jg_word( 'tech', __( 'tech', 'justgood' ), ',' ) . ' '; // phpcs:ignore
+			if ( ! empty( $jg_cols['tech'] ) ) {
+				echo esc_html__( 'useful', 'justgood' ) . ' ' . $jg_word( 'tech', __( 'tech', 'justgood' ), ',' ) . ' '; // phpcs:ignore
+			}
 			echo esc_html__( 'and real', 'justgood' ) . ' ' . $jg_word( 'advice', __( 'advice', 'justgood' ), '.' ); // phpcs:ignore
 			?>
 		</h1>

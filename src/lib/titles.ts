@@ -39,6 +39,5 @@ export function fitMeta(meta: string, keyword: string): { text: string; changed:
     if (!/[.!?]$/.test(m)) m += ".";
     if (m.length > 155) m = m.slice(0, 154).replace(/\s+\S*$/, "") + ".";
   }
-  if (keyword && !clean(m).includes(clean(keyword)) && m.length + keyword.length + 3 <= 155) m = `${m.replace(/[.]$/, "")} (${keyword}).`;
   return { text: m, changed: m !== orig };
 }

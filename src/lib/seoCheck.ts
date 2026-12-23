@@ -5,6 +5,7 @@ import { tokens } from "./similarity";
 import { lintHtml } from "./lint";
 import { isRawKeyword } from "./titles";
 import { getTake } from "./take";
+import { phraseCount, phraseLimit } from "./editorial";
 
 export interface SeoInput { facts?: string[]; keyword: string; title: string; slug: string; metaDesc: string; html: string; domain?: string }
 export interface Check { id: string; group: "seo" | "geo" | "quality"; label: string; ok: boolean; detail: string; weight: number }
@@ -57,9 +58,8 @@ export function checkSeo(i: SeoInput): SeoResult {
   add("kw-intro", "seo", "Focus keyword is in the first paragraph", has(intro), has(intro) ? "The keyword appears in the opening." : "Mention the keyword in the first few sentences.", 3);
   add("kw-subheading", "seo", "Focus keyword is in a subheading", headings.some((h) => has(h.text)), "Use the keyword in at least one H2 or H3.", 2);
   add("length", "seo", "Article is long enough", words >= 1000, `${words.toLocaleString()} words. Aim for 1,000 or more.`, 2);
-  const occurrences = kw ? (text.toLowerCase().match(new RegExp(kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")) ?? []).length : 0;
-  const density = words ? (occurrences / words) * 100 : 0;
-  add("kw-density", "seo", "Keyword density is natural (0.5% to 2.5%)", density >= 0.5 && density <= 2.5, `The exact keyword appears ${occurrences} times (${density.toFixed(2)}%).`, 2);
+  const occurrences = phraseCount(i.html, kw), limit = phraseLimit(words);
+  add("stuffing", "seo", "Search phrase is not repeated too often", occurrences <= limit, `The exact phrase appears ${occurrences} times. More than ${limit} reads as keyword stuffing, which Google treats as spam.`, 3);
   add("internal", "seo", "Links to other posts on your blog", internal >= 2, `${internal} internal link${internal === 1 ? "" : "s"}. Aim for 2 or more.`, 2);
   add("external", "seo", "Links to outside sources", external >= 2, `${external} external link${external === 1 ? "" : "s"}. Aim for 2 or more trusted sources.`, 2);
   const withAlt = images.filter((m) => m.alt && m.alt.trim());

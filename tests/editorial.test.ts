@@ -1,0 +1,34 @@
+// Run: npx tsx tests/editorial.test.ts   Every case is a real defect found live on 2026-12-23, or its healthy twin.
+import { editorialIssues, phraseCount, phraseLimit } from "../src/lib/editorial";
+import { runGate } from "../src/lib/gate";
+import { enforceSeo } from "../src/lib/seoFix";
+import { fitMeta } from "../src/lib/titles";
+let f = 0; const ok = (n: string, c: boolean, x = "") => { if (!c) f++; console.log(`${c ? "PASS" : "FAIL"}  ${n} ${x}`); };
+const SRC = ' <a href="https://www.cdc.gov/sleep/about/index.html">CDC</a>.';
+const ids = (html: string, title = "A plain title", keyword = "") => editorialIssues({ title, html }, { keyword, domain: "justgoodworld.com" }).filter((i) => i.critical).map((i) => i.id);
+
+const stuffed = "<p>" + "Your burnout recovery after quitting job takes time. ".repeat(10) + SRC + "</p>";
+ok("10 repeats of a search phrase is stuffing", ids(stuffed, "T", "burnout recovery after quitting job").includes("stuffing"), String(phraseCount(stuffed, "burnout recovery after quitting job")));
+ok("a few natural mentions are fine", !ids(`<p>${"word ".repeat(900)}kettlebell workout kettlebell workout kettlebell workout${SRC}</p>`, "T", "kettlebell workout").includes("stuffing"));
+ok("single words are not counted", phraseCount("<p>sleep sleep sleep sleep sleep</p>", "sleep") === 0);
+ok("limit grows with length but stays low", phraseLimit(400) === 4 && phraseLimit(1800) === 6);
+const li = (n: number) => `<ul>${"<li>One thing to do</li>".repeat(n)}</ul><p>See${SRC}</p>`;
+ok("17 things with 11 items is caught", ids(li(11), "17 Things to Do Instead of Scrolling").includes("count"));
+ok("17 things with 17 items passes", !ids(li(17), "17 Things to Do Instead of Scrolling").includes("count"));
+ok("FAQ questions do not count as items", ids(li(5) + "<h2>Frequently Asked Questions</h2>" + "<h3>Q?</h3><p>A.</p>".repeat(6), "9 Ways to Pack").includes("count"));
+ok("a duration is not a promise", !ids(li(1), "10 Minutes of Morning Mobility").includes("count") && !ids(li(1), "A 10-Minute Morning Mobility Routine").includes("count"));
+ok("a sentence that stops at a comma is caught", ids(`<p>I try not to overpack, and on a short hop I keep everything I can as carry-on,</p>${SRC}`).includes("cutoff"));
+ok("a finished sentence passes", !ids(`<p>I try not to overpack, and on a short hop I keep everything as carry-on.</p>${SRC}`).includes("cutoff"));
+ok("a line that introduces a list passes", !ids(`<p>Here are five outdoor pursuits to turn to when you are tired of screens:</p>${SRC}`).includes("cutoff"));
+ok("our guide without a link is caught", ids(`<p>Pair that with a few swaps from our evening sleep habits guide to wind down.${SRC}</p>`).includes("ghost-link"));
+ok("our plan with a link passes", !ids(`<p>Our <a href="https://justgoodworld.com/jet-lag-plan-long-haul/">plan for long flights</a> covers light.${SRC}</p>`).includes("ghost-link"));
+ok("a home page is not a source", ids('<p>The <a href="https://www.arthritis.org">Arthritis Foundation</a> says so.</p>').includes("bare-source"));
+ok("an exact page is a source", !ids(`<p>Yes.${SRC}</p>`).includes("bare-source"));
+ok("your own home page is not flagged", !ids(`<p><a href="https://justgoodworld.com/">Home</a>${SRC}</p>`).includes("bare-source"));
+ok("no sources at all is caught", ids("<p>Shoulder season is quieter.</p>").includes("no-source"));
+ok("admitting unchecked research is caught", ids(`<p>I have not checked the research behind each one.${SRC}</p>`).includes("unchecked"));
+ok("overclaims are caught", ids(`<p>Daily practice is completely safe.${SRC}</p>`).includes("overclaim"));
+ok("the gate blocks on these", runGate({ title: "17 Things to Do", slug: "a-b-c", metaDesc: "x", html: li(11) }).critical.some((c) => c.id === "count"));
+const d = enforceSeo({ title: "T", slug: "burnout-after-quitting", metaDesc: "What recovery looks like after you leave a job.", html: "<p>x</p>" }, "burnout recovery after quitting job");
+ok("the search phrase is no longer forced into descriptions", d.metaDesc === "What recovery looks like after you leave a job." && !fitMeta("Short and clear.", "raw key phrase").text.includes("raw key phrase"), d.metaDesc);
+console.log(f ? `\n${f} FAILED` : "\nAll passed"); process.exit(f ? 1 : 0);

@@ -739,7 +739,7 @@ body.jg-locked { overflow: hidden; }
 .js .jg-hero .jg-hero__lead { animation: jg-rise .9s var(--ease) .25s both; }
 @keyframes jg-land { from { opacity: 0; transform: translateY(.45em) scale(.96); } to { opacity: 1; transform: none; } }
 
-.jg-hero__bar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.jg-hero__bar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } /* as many columns as have stories */
 .jg-bar__item {
 	position: relative;
 	display: grid;
@@ -771,7 +771,8 @@ body.jg-locked { overflow: hidden; }
 }
 @media (max-width: 760px) {
 	.jg-hero .jg-tagline { font-size: clamp(40px, 12.5vw, 64px); }
-	.jg-hero__bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.jg-hero__bar { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.jg-hero__bar .jg-bar__item:last-child:nth-child(odd) { grid-column: 1 / -1; }
 	.jg-bar__desc { display: none; }
 	.jg-alsonow__grid { grid-template-columns: 1fr; }
 }

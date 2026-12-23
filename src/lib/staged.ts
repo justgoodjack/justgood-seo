@@ -11,8 +11,8 @@ const clean = (h: string) => h.replace(/^```(?:html)?\s*/i, "").replace(/```\s*$
 export async function planOutline(system: string, context: string, keyword: string, imageStyle: string, shape?: Shape): Promise<Outline> {
   const prompt = `${context}
 Plan (do not write) an article for the target keyword "${keyword}".
-Return JSON only: {"title": "45 to 60 chars, a real headline, contains the keyword, never the bare keyword", "meta_description": "140 to 155 chars, contains the exact keyword", "image_prompt": "one sentence hero PHOTO scene in this style: ${imageStyle}; no writing, signs or screens", "sections": [{"h2": "heading", "point": "one sentence: what this section must establish"}], "faq": [{"q": "question"}]}
-Rules: ${shape ? `${shape.sections[0]} to ${shape.sections[1]}` : "5 to 7"} sections. The exact keyword or a close variation appears in at least two section headings. The first section directly answers the main question. ${shape && !shape.table ? "Do not plan a comparison table." : "One section may use a comparison table or list."} ${shape && !shape.faq ? "Return an empty faq array." : "4 to 5 FAQ questions."} Make the headings specific and different from generic template headings (avoid starting several with Why or What). No em dashes.`;
+Return JSON only: {"title": "45 to 60 chars, a real headline in natural English, clearly about the topic, never the bare keyword; use a number only if you plan exactly that many items", "meta_description": "140 to 155 chars, natural English, says what the reader gets", "image_prompt": "one sentence hero PHOTO scene in this style: ${imageStyle}; no writing, signs or screens", "sections": [{"h2": "heading", "point": "one sentence: what this section must establish"}], "faq": [{"q": "question"}]}
+Rules: ${shape ? `${shape.sections[0]} to ${shape.sections[1]}` : "5 to 7"} sections. One or two headings name the topic in natural English; never paste the raw search phrase into headings. The first section directly answers the main question. ${shape && !shape.table ? "Do not plan a comparison table." : "One section may use a comparison table or list."} ${shape && !shape.faq ? "Return an empty faq array." : "4 to 5 FAQ questions."} Make the headings specific and different from generic template headings (avoid starting several with Why or What). No em dashes.`;
   const r = await generate({ system, prompt, json: true, temperature: 0.5 });
   const o = parseJson<Outline>(r.text);
   if (!o.sections?.length || o.sections.length < 3) throw new Error("Outline had too few sections");
@@ -24,7 +24,8 @@ async function section(system: string, context: string, keyword: string, o: Outl
   const prompt = `${context}
 Article: "${o.title}" (keyword "${keyword}"). Full outline: ${o.sections.map((x, n) => `${n + 1}. ${x.h2}`).join(" | ")}
 Write ONLY section ${i + 1}: <h2>${s.h2}</h2> then its body. Goal: ${s.point}
-- Open with a direct, self-contained 2-sentence answer, then expand in short paragraphs (2 to 4 sentences). ${i === 0 ? "This is the opening section: use the exact keyword in the first sentence." : ""}
+- Open with a direct, self-contained 2-sentence answer, then expand in short paragraphs (2 to 4 sentences). ${i === 0 ? "This is the opening section: make the topic clear in the first sentence, in natural English." : ""}
+- Never repeat the raw search phrase; use natural wording or a pronoun.
 - Ground every fact with Google Search; cite 1 to 2 real outside sources inline with <a href>. Never invent numbers, prices or quotes.
 - ${i === 1 || i === 2 ? "Place one <!--IMG: concrete visual scene, no text in image--> placeholder right after the opening answer. " : ""}Do not repeat other sections. Do not write a conclusion or FAQ.
 - 160 to 320 words. Include at least one specific (a number, named example, concrete step or trade-off) that a generic article would not have. No invented personal stories. Clean HTML only (h2, h3, p, ul, ol, li, table, strong, em, a). No markdown.

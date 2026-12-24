@@ -116,10 +116,11 @@ export function ArticleEditor({ a, siteId, queueHref, listHref, nextHref, queueC
     if (url) run("createLink", url);
   };
 
+  const placed = useRef<string>("");
   async function patch(extra: Record<string, unknown> = {}) {
     setBusy(true);
     const res = await fetch(`/api/articles/${a.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: t, slug, meta_desc: meta, seo_title: st, html_body: html, publish_date: date || null, ...(cat !== saved.current.cat ? { category_id: cat, category_name: cats?.find((c) => c.id === cat)?.path ?? null } : {}), ...extra }) });
-    if (res.ok) saved.current = { t, slug, meta, html, date, cat, st };
+    if (res.ok) { const j = await res.json().catch(() => ({})); placed.current = j.publish_date ?? date; saved.current = { t, slug, meta, html, date, cat, st }; }
     else { const j = await res.json().catch(() => ({})); setMsg(j.error ?? "Couldn't save. Try again."); setBusy(false); return false; }
     setMsg(res.ok ? "Saved" : "Couldn't save. Try again.");
     setBusy(false); router.refresh();
@@ -241,7 +242,7 @@ export function ArticleEditor({ a, siteId, queueHref, listHref, nextHref, queueC
       <div className="actionbar">
         <Link href={queueHref} className="btn">← Review queue{queueCount ? ` (${queueCount})` : ""}</Link>
         <button disabled={busy} onClick={() => patch()}>{dirty ? "Save changes" : "Saved"}</button>
-        {a.status !== "approved" && a.status !== "published" && <button className="green" disabled={busy} onClick={async () => { if (!confirmHard()) return; if (await patch({ status: "approved" })) go(nextHref, `Approved "${short(t)}"${date ? ` for ${new Date(date + "T00:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric" })}` : ""}. ${date && date > new Date().toISOString().slice(0, 10) ? "It publishes automatically on that day." : "It publishes at the next nightly run, or use Publish now."}`); }}>Approve{date ? ` for ${new Date(date + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""}</button>}
+        {a.status !== "approved" && a.status !== "published" && <button className="green" disabled={busy} onClick={async () => { if (!confirmHard()) return; if (await patch({ status: "approved" })) go(nextHref, a.kind === "refresh" ? `Approved "${short(t)}". The live post is updated tonight, or press Update live post.` : `Approved "${short(t)}". It goes live on ${new Date(placed.current + "T00:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}.`); }}>Approve{date ? ` for ${new Date(date + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""}</button>}
         {a.status === "approved" && <button className="mark" disabled={busy} onClick={() => patch({ status: "pending_review" })}>Disapprove</button>}
         {a.status === "rejected" && <button disabled={busy} onClick={() => patch({ status: "pending_review" })}>Restore to review</button>}
         {a.status !== "published" && a.status !== "rejected" && <button className="danger" disabled={busy} onClick={async () => { if (await patch({ status: "rejected" })) go(nextHref, `Rejected "${short(t)}". It is out of the review queue.`); }}>Reject</button>}

@@ -30,12 +30,13 @@ export default async function Articles({ params, searchParams }: { params: Promi
     <>
       <div className="pagehead">
         <div>
-          <p className="eyebrow">Step 2 · Create</p>
+          <p className="eyebrow">Step 2 · Review</p>
           <h2 className="ptitle">Articles</h2>
-          <p className="lede">Write drafts, review them, and approve. Approved articles go live on their date by themselves.</p>
+          <p className="lede">Every draft here was written from one of your interviews. Read it, fix what sounds off, and approve. Approved articles take the next open publishing day.</p>
         </div>
         <div className="row">
-          <ActionButton url={`/api/sites/${id}/generate`} body={{ count: 3 }} label="Write 3 drafts" mark />
+          <ActionButton url={`/api/sites/${id}/generate`} body={{ count: 2 }} label="Write finished interviews" mark />
+          <ActionButton url={`/api/sites/${id}/find-duplicates`} label="Find duplicates" />
           <ActionButton url={`/api/sites/${id}/assign-categories`} label="Pick categories for drafts" />
           <ActionButton url={`/api/sites/${id}/publish-due`} label="Publish due now" confirm="Publish all approved articles dated today or earlier?" />
         </div>

@@ -4,7 +4,7 @@ import { db } from "./db";
 
 export interface Provenance {
   created_at?: string; keyword?: string; kind?: string; model?: string; take?: string; take_chars?: number;
-  sources_count?: number; value_score?: number | null;
+  sources_count?: number; answers?: number; answer_words?: number; facts_checked?: number; own_photos?: number; value_score?: number | null;
   approved_at?: string; approved_by?: string; gate?: { critical: number; polish: number };
   published_at?: string; wp_post_id?: number; gate_recheck?: string;
 }
@@ -17,5 +17,3 @@ export async function mergeProvenance(articleId: string, patch: Provenance): Pro
     await db().from("articles").update({ provenance: { ...cur, ...patch } }).eq("id", articleId);
   } catch { /* column not there yet */ }
 }
-
-export const modelName = () => process.env.GEMINI_MODEL || "auto-selected newest flash";

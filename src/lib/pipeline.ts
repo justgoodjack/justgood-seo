@@ -1,24 +1,26 @@
 import { db, must, logJob } from "./db";
 import { runGate, gateSummary } from "./gate";
-import { mergeProvenance, modelName } from "./provenance";
+import { mergeProvenance } from "./provenance";
 import { getTake } from "./take";
-import { addDays, todayUTC } from "./config";
+import { todayUTC } from "./config";
+import { composeArticle } from "./compose";
+import { research, type Opener } from "./sources";
+import { answered, progress, type Photo } from "./material";
+import { loadMaterial, MIGRATION, saveFacts } from "./interview";
+import { fallbackReason, writerName } from "./ai";
+import { cleanDays, nextSlot } from "./queue";
+import { needsCare } from "./care";
 import { findStockPhoto, generateImage } from "./media";
-import { faqJsonLd, withSchema, writeArticle } from "./writer";
+import { withSchema } from "./writer";
 import { indexPost, relatedLinks } from "./linker";
 import { strip, WP } from "./wordpress";
 import { loadCategories, suggestCategory } from "./categories";
-import { enforceSeo } from "./seoFix";
 import { fitSeoTitle } from "./titles";
-import { reviseDraft } from "./revise";
-import { valueCheck, improveValue, valueNote, VALUE_MIN } from "./value";
-import { checkSeo, AUTOPILOT_HARD } from "./seoCheck";
+import { valueNote, VALUE_MIN } from "./value";
 import { readShape } from "./shapes";
-import { loadCovered, findCovered, semanticCovered, alreadyWritten, similarExisting, DuplicateError, type Covered } from "./covered";
+import { alreadyWritten, similarExisting, DuplicateError } from "./covered";
 import { generate } from "./gemini";
 import type { Article, Keyword, Site } from "./types";
-
-const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 async function loadSite(id: string): Promise<Site> {
   return must(await db().from("sites").select("*").eq("id", id).single()) as Site;
@@ -75,114 +77,83 @@ export async function attachImage(site: Site, title: string, imagePrompt: string
   return null;
 }
 
-/** Replace <!--IMG: description--> placeholders with real uploaded images. Unresolved ones are removed. */
-export async function fillInlineImages(site: Site, html: string, title: string, slug: string, max = 2): Promise<string> {
-  const re = /<!--\s*IMG:\s*([\s\S]*?)-->/g;
-  const found = [...html.matchAll(re)].slice(0, max);
-  let out = html;
-  let n = 0;
-  for (const m of found) {
-    n++;
-    const desc = m[1].trim().slice(0, 200);
-    const img = await attachImage(site, desc, `${desc}, ${site.image_style}`, `${slug}-${n}`, `${desc} ${site.niche}`.trim()).catch(() => null);
-    const fig = img ? `<figure class="wp-block-image"><img src="${img.url}" alt="${desc.replace(/"/g, "&quot;")}" loading="lazy" /></figure>` : "";
-    out = out.replace(m[0], fig);
-  }
-  return out.replace(re, "");
-}
-
 /** Remember an article's category. Never throws: the column may not exist until migration 0003 is run. */
 export async function saveCategory(articleId: string, id: number | null, name: string | null): Promise<boolean> {
   const { error } = await db().from("articles").update({ category_id: id, category_name: name }).eq("id", articleId);
   return !error;
 }
 
-/** Draft one new article for a scheduled keyword (+ featured image uploaded to WP media). */
-export async function generateForKeyword(site: Site, kw: Keyword): Promise<string> {
-  const links = await relatedLinks(site.id, kw.phrase, 3, null, { min: site.min_link_similarity ?? 0.6, excludes: site.link_excludes }).catch(() => []);
-  const already = await alreadyWritten(site, kw.cluster);
-  const recent = ((await db().from("articles").select("html_body").eq("site_id", site.id).eq("kind", "new").order("created_at", { ascending: false }).limit(4)).data ?? []) as { html_body: string }[];
-  const draft = await writeArticle(site, kw.phrase, links, already, async (o) => {
-    // After the outline and before any prose: stop if this is another version of something we already have.
-    const hit = await similarExisting(site, `${o.title}. ${o.meta_description} ${o.sections.map((x) => x.h2).join("; ")}`, kw.cluster);
-    if (hit) throw new DuplicateError(hit.title, hit.score);
-  }, { recentShapes: recent.map((r) => readShape(r.html_body ?? "")) });
-
-  // Automatic revise loop: grade the draft, fix only what failed, grade again (max 2 rounds).
-  const rev = await reviseDraft({ title: draft.title, slug: draft.slug, metaDesc: draft.metaDesc, html: draft.html }, kw.phrase, site.domain, links.map((l) => l.url), site.author_facts ?? []).catch(() => null);
-  if (rev) draft.html = rev.html;
-  // Value check: would a reader learn something the top results do not already say? One targeted rewrite if not.
-  let value = await valueCheck(kw.phrase, draft.html);
-  if (value && value.score < VALUE_MIN && value.issues.length) {
-    const better = await improveValue(kw.phrase, draft.html, value.issues);
-    const again = better ? await valueCheck(kw.phrase, better) : null;
-    if (better && again && again.score > value.score) { draft.html = better; value = again; }
-  }
-  const attention = (rev?.remaining ?? []).filter((c) => c.weight >= 3 && c.id !== "take").map((c) => c.label);
-  if (value && value.score < VALUE_MIN) attention.push(`low value score ${value.score}/10`);
-  draft.html = await fillInlineImages(site, draft.html, draft.title, draft.slug || slugify(kw.phrase));
-  draft.html = enforceSeo({ title: draft.title, slug: draft.slug, metaDesc: draft.metaDesc, html: draft.html }, kw.phrase).html; // image text now exists, so make sure it carries the keyword
-  const img = await attachImage(site, draft.title, draft.imagePrompt, draft.slug || slugify(kw.phrase));
-  const mediaId = img?.id ?? null;
-  const imgUrl = img?.url ?? null;
-
-  // Autopilot only approves what is honest and valuable; anything else waits for a person.
-  const finalQa = checkSeo({ keyword: kw.phrase, title: draft.title, slug: draft.slug, metaDesc: draft.metaDesc, html: draft.html, domain: site.domain, facts: site.author_facts ?? [] });
-  const honest = !finalQa.checks.some((c) => !c.ok && AUTOPILOT_HARD.has(c.id));
-  const status = "pending_review"; // autopilot is retired: a person approves every article
-  void honest;
-  const row = must(
-    await db().from("articles").insert({
-      site_id: site.id,
-      keyword_id: kw.id,
-      kind: "new",
-      title: draft.title,
-      slug: draft.slug,
-      html_body: draft.html,
-      faq_jsonld: faqJsonLd(draft.faq),
-      meta_desc: draft.metaDesc,
-      featured_img_url: imgUrl,
-      featured_media_id: mediaId,
-      status,
-      publish_date: kw.scheduled_date ?? addDays(todayUTC(), 1),
-      sources: draft.sources.slice(0, 15),
-      notes: [value ? valueNote(value) : "", attention.length ? `Needs attention: ${attention.join("; ")}.` : ""].filter(Boolean).join(" ") || null,
-    }).select("id").single(),
-  ) as { id: string };
-  await db().from("keywords").update({ status: "drafted" }).eq("id", kw.id);
-  await mergeProvenance(row.id, { created_at: new Date().toISOString(), keyword: kw.phrase, kind: "new", model: modelName(), sources_count: draft.sources.length, value_score: value?.score ?? null, take: getTake(draft.html), take_chars: getTake(draft.html).length });
-  // Choose the category now so the draft arrives ready, and a human only has to correct it if it is wrong.
-  const cat = await suggestCategory(site, { title: draft.title, keyword: kw.phrase, cluster: kw.cluster, metaDesc: draft.metaDesc, opening: strip(draft.html) }).catch(() => null);
-  if (cat) await saveCategory(row.id, cat.id, cat.name);
-  await db().from("articles").update({ seo_title: draft.seoTitle }).eq("id", row.id); // column exists after migration 0004; ignore if not
-  return row.id;
+/** Put the author's own photos into the text, each with its caption as the description. */
+export function placePhotos(html: string, photos: Photo[]): string {
+  let out = html;
+  photos.slice(0, 4).forEach((p, i) => {
+    const alt = (p.caption || "Photo from my own trip or workspace").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+    const fig = `\n<figure class="wp-block-image"><img src="${p.url}" alt="${alt}" loading="lazy" />${p.caption ? `<figcaption>${alt}</figcaption>` : ""}</figure>\n`;
+    const heads = [...out.matchAll(/<h2[^>]*>(?!Sources)[\s\S]*?<\/h2>\s*<p[\s\S]*?<\/p>/gi)];
+    const at = heads[Math.min(i, heads.length - 1)];
+    out = at ? out.slice(0, at.index! + at[0].length) + fig + out.slice(at.index! + at[0].length) : out + fig;
+  });
+  return out;
 }
 
-/** Rewrite a decaying post. Row was queued by the GSC job with notes explaining why. */
-export async function generateRefresh(site: Site, art: Article): Promise<void> {
-  if (!art.wp_post_id) throw new Error("Refresh article has no wp_post_id");
-  const wp = new WP(site);
-  const cur = await wp.getPostRaw(art.wp_post_id);
-  const links = await relatedLinks(site.id, cur.title.raw, 3, art.wp_post_id, { min: site.min_link_similarity ?? 0.6, excludes: site.link_excludes }).catch(() => []);
-  const draft = await writeArticle(
-    site,
-    cur.title.raw,
-    links,
-    `This is a REFRESH of an existing post that is losing search performance (${art.notes ?? ""}). Keep the topic and the same intent, but update facts with fresh grounded sources, fix gaps, tighten the structure, and improve the opening answers. Current post text for reference:\n${strip(cur.content.raw).slice(0, 6000)}`,
-  );
-  draft.html = await fillInlineImages(site, draft.html, draft.title, slugify(draft.title));
-  const status = "pending_review";
-  must(
-    await db().from("articles").update({
-      title: draft.title,
-      html_body: draft.html,
-      faq_jsonld: faqJsonLd(draft.faq),
-      meta_desc: draft.metaDesc,
-      sources: draft.sources.slice(0, 15),
-      status,
-      publish_date: todayUTC(),
-    }).eq("id", art.id).select("id"),
-  );
+export interface WriteDeps { open?: Opener; image?: typeof attachImage }
+
+/** Interview, then checked facts, then the article. Used for new topics and for rewrites of live posts. */
+export async function writeFromMaterial(site: Site, job: { kw?: Keyword; refresh?: Article }, deps: WriteDeps = {}): Promise<string> {
+  const { kw, refresh } = job;
+  const kind = kw ? "topic" as const : "rewrite" as const, id = (kw ?? refresh)!.id;
+  let m = await loadMaterial(kind, id, site.id);
+  if (!progress(m).ready) throw new Error("Not enough answers yet. Finish the interview first.");
+  const current = refresh?.wp_post_id ? await new WP(site).getPostRaw(refresh.wp_post_id) : null;
+  const topic = kw?.phrase ?? strip(current!.title.raw);
+
+  // Research is saved as soon as it is done, so a run that hits the time limit continues where it stopped.
+  if (!m.facts?.length) {
+    m = { ...m, facts: await research(topic, answered(m).map((x) => x.a.slice(0, 200)).join(" | ").slice(0, 900), site.domain, deps.open) };
+    if (needsCare(topic) && (m.facts ?? []).length < 2) throw new Error(`Not enough trustworthy sources could be confirmed for a health or money topic (${topic}). Your answers are safe. It is tried again on the next run.`);
+    await saveFacts(kind, id, site.id, m);
+  }
+  const links = await relatedLinks(site.id, topic, 3, refresh?.wp_post_id ?? null, { min: site.min_link_similarity ?? 0.6, excludes: site.link_excludes }).catch(() => []);
+  const recent = ((await db().from("articles").select("html_body").eq("site_id", site.id).neq("html_body", "").order("created_at", { ascending: false }).limit(4)).data ?? []) as { html_body: string }[];
+  const draft = await composeArticle({
+    site, topic, material: m, links, already: await alreadyWritten(site, kw?.cluster), recentShapes: recent.map((r) => readShape(r.html_body ?? "")),
+    existing: current ? strip(current.content.raw) : undefined,
+    guard: kw ? async (p) => {
+      const hit = await similarExisting(site, `${p.title}. ${p.meta_description} ${p.sections.map((x) => x.h2).join("; ")}`, kw.cluster);
+      if (hit) throw new DuplicateError(hit.title, hit.score);
+    } : undefined,
+  });
+
+  const mine = m.photos ?? [];
+  let featured: { id: number; url: string } | null = mine[0] ?? null;
+  if (mine.length > 1) draft.html = placePhotos(draft.html, mine.slice(1));
+  if (!featured && !refresh) {
+    const img = deps.image ?? attachImage;
+    featured = (await img(site, draft.title, draft.imagePrompt, draft.slug, undefined, "stock").catch(() => null)) ?? (await img(site, draft.title, draft.imagePrompt, draft.slug, undefined, "ai").catch(() => null));
+  }
+
+  const attention = [...draft.attention];
+  if (!(m.facts ?? []).length) attention.push("No outside source could be confirmed");
+  if (draft.value && draft.value.score < VALUE_MIN) attention.push(`Low value score ${draft.value.score}/10`);
+  if (!mine.length) attention.push("No photo of your own yet");
+  if (fallbackReason()) attention.push(fallbackReason());
+  const row = {
+    title: draft.title, html_body: draft.html, meta_desc: draft.metaDesc, faq_jsonld: null, status: "pending_review", sources: draft.sources.slice(0, 15),
+    notes: [draft.value ? valueNote(draft.value) : "", attention.length ? `Needs attention: ${attention.slice(0, 6).join("; ")}.` : ""].filter(Boolean).join(" ").slice(0, 1500) || null,
+    ...(featured ? { featured_img_url: featured.url, featured_media_id: featured.id } : {}),
+  };
+  let articleId = refresh?.id ?? "";
+  if (refresh) {
+    must(await db().from("articles").update({ ...row, slug: current!.slug ?? refresh.slug, publish_date: null }).eq("id", refresh.id).select("id"));
+  } else {
+    articleId = (must(await db().from("articles").insert({ ...row, site_id: site.id, keyword_id: kw!.id, kind: "new", slug: draft.slug, publish_date: null }).select("id").single()) as { id: string }).id;
+    await db().from("keywords").update({ status: "drafted" }).eq("id", kw!.id);
+    const cat = await suggestCategory(site, { title: draft.title, keyword: topic, cluster: kw!.cluster, metaDesc: draft.metaDesc, opening: strip(draft.html) }).catch(() => null);
+    if (cat) await saveCategory(articleId, cat.id, cat.name);
+  }
+  await db().from("articles").update({ seo_title: draft.seoTitle }).eq("id", articleId);
+  await mergeProvenance(articleId, { created_at: new Date().toISOString(), keyword: topic, kind: refresh ? "refresh" : "new", model: fallbackReason() ? "Gemini (Claude unavailable)" : writerName(), sources_count: draft.sources.length, value_score: draft.value?.score ?? null, take: getTake(draft.html), take_chars: getTake(draft.html).length, answers: answered(m).length, answer_words: progress(m).words, facts_checked: (m.facts ?? []).length, own_photos: mine.length });
+  return articleId;
 }
 
 /** Push one approved article to WordPress and index it for internal linking. */
@@ -230,78 +201,49 @@ export async function publishArticle(site: Site, art: Article): Promise<{ id: nu
 }
 
 /**
- * Generation work queue, shared by the cron and the dashboard "Generate now" button.
- * Priority: queued refreshes, then scheduled keywords inside the next 7 days that lack a draft.
- * Stops starting new items once `budgetMs` has elapsed (Vercel Hobby cap is 300s per run).
+ * Writes articles for finished interviews, oldest first. Topics without answers are never written.
+ * Starts a new one only while there is time to finish it (Vercel's free plan stops a run at 300 seconds).
  */
-export async function runGeneration(opts: { siteId?: string; budgetMs?: number; maxItems?: number } = {}) {
-  const started = Date.now();
-  const budget = opts.budgetMs ?? 200_000;
-  const maxItems = opts.maxItems ?? 6;
+export async function runGeneration(opts: { siteId?: string; startBeforeMs?: number; maxItems?: number; only?: string } = {}) {
+  const started = Date.now(), startBefore = opts.startBeforeMs ?? 90_000, maxItems = opts.maxItems ?? 3;
   const out: string[] = [];
-  let done = 0;
-
   const sitesQ = db().from("sites").select("*");
   const sites = must(opts.siteId ? await sitesQ.eq("id", opts.siteId) : await sitesQ) as Site[];
-
-  const horizon = addDays(todayUTC(), 7);
-  // Round-robin so one busy site cannot starve the others.
-  type Job = { site: Site; refresh?: Article; kw?: Keyword };
-  const perSite: Job[][] = [];
+  let done = 0;
   for (const site of sites) {
-    const jobs: Job[] = [];
-    const refreshes = must(await db().from("articles").select("*").eq("site_id", site.id).eq("status", "queued").eq("kind", "refresh").limit(2)) as Article[];
-    refreshes.forEach((refresh) => jobs.push({ site, refresh }));
-    const kws = must(
-      await db().from("keywords").select("*").eq("site_id", site.id).eq("status", "scheduled").lte("scheduled_date", horizon).order("scheduled_date").limit(10),
-    ) as Keyword[];
-    kws.forEach((kw) => jobs.push({ site, kw }));
-    perSite.push(jobs);
-  }
-
-  const coveredCache = new Map<string, Covered[]>();
-  outer: for (let round = 0; ; round++) {
-    let any = false;
-    for (const jobs of perSite) {
-      const job = jobs[round];
-      if (!job) continue;
-      any = true;
-      if (done >= maxItems || Date.now() - started > budget) break outer;
+    const kws = await db().from("keywords").select("*").eq("site_id", site.id).in("status", ["new", "scheduled"]).eq("material->>ready", "true").order("created_at").limit(10);
+    const refs = await db().from("articles").select("*").eq("site_id", site.id).eq("status", "queued").eq("kind", "refresh").eq("material->>ready", "true").order("created_at").limit(10);
+    if (kws.error || refs.error) { await logJob("generate", site.id, false, MIGRATION); out.push(`ERROR:${site.name}:${MIGRATION}`); continue; }
+    const jobs = [...(refs.data as Article[]).map((refresh) => ({ refresh, kw: undefined })), ...(kws.data as Keyword[]).map((kw) => ({ kw, refresh: undefined }))].filter((j) => !opts.only || (j.kw ?? j.refresh)!.id === opts.only);
+    if (!jobs.length) { await logJob("generate", site.id, true, "Nothing to write: no finished interview is waiting."); out.push(`idle:${site.name}:No finished interview is waiting. Answer a few questions first.`); continue; }
+    for (const job of jobs) {
+      if (done >= maxItems || Date.now() - started > startBefore) { out.push(`later:${site.name}:${jobs.length - jobs.indexOf(job)} finished interview(s) left for the next run`); break; }
+      const name = job.kw?.phrase ?? job.refresh!.title;
       try {
-        if (job.refresh) {
-          await generateRefresh(job.site, job.refresh);
-          out.push(`refresh:${job.site.name}:${job.refresh.id}`);
-        } else if (job.kw) {
-          // Never rewrite what the blog already has: check the live site, then meaning-based, before spending a draft.
-          if (!coveredCache.has(job.site.id)) coveredCache.set(job.site.id, await loadCovered(job.site));
-          const dup = findCovered(job.kw.phrase, coveredCache.get(job.site.id)!, job.kw.id);
-          const dupTitle = dup?.title ?? (await semanticCovered(job.site, job.kw.phrase));
-          if (dupTitle) {
-            await db().from("keywords").update({ status: "skipped", scheduled_date: null }).eq("id", job.kw.id);
-            out.push(`skipped:${job.site.name}:${job.kw.phrase} (already covered by "${dupTitle}")`);
-            continue;
-          }
-          await generateForKeyword(job.site, job.kw);
-          coveredCache.get(job.site.id)?.push({ title: job.kw.phrase, source: "this tool", keywordId: job.kw.id }); // so the next topic in this run sees it
-          out.push(`draft:${job.site.name}:${job.kw.phrase}`);
-        }
-        await logJob("generate", job.site.id, true, job.kw?.phrase ?? job.refresh?.id ?? "");
+        await writeFromMaterial(site, job);
+        out.push(`${job.kw ? "draft" : "refresh"}:${site.name}:${name}`);
+        await logJob("generate", site.id, true, `Wrote: ${name}`);
       } catch (e) {
         if (e instanceof DuplicateError && job.kw) {
           await db().from("keywords").update({ status: "skipped", scheduled_date: null }).eq("id", job.kw.id);
-          out.push(`skipped:${job.site.name}:${job.kw.phrase} (would repeat "${e.existing}")`);
-          continue;
+          out.push(`skipped:${site.name}:${name} (would repeat "${e.existing}")`);
+          await logJob("generate", site.id, true, `Skipped ${name}: too close to "${e.existing}". Your answers are kept.`);
+        } else {
+          const msg = (e as Error).message;
+          out.push(`ERROR:${site.name}:${msg.slice(0, 160)}`);
+          await logJob("generate", site.id, false, `${name}: ${msg}`); // stays in the queue and is tried again on the next run
         }
-        const msg = (e as Error).message;
-        out.push(`ERROR:${job.site.name}:${msg.slice(0, 120)}`);
-        await logJob("generate", job.site.id, false, msg);
-        if (job.refresh) await db().from("articles").update({ status: "failed", notes: msg.slice(0, 500) }).eq("id", job.refresh.id);
       }
       done++;
     }
-    if (!any) break;
   }
   return out;
+}
+
+/** The approval gate for a stored article. Used by every way an article can go live. */
+export async function gateArticle(site: Site, a: Article) {
+  const kw = a.keyword_id ? ((await db().from("keywords").select("phrase").eq("id", a.keyword_id).maybeSingle()).data as { phrase: string } | null) : null;
+  return runGate({ title: a.title, slug: a.slug, metaDesc: a.meta_desc, html: a.html_body, seoTitle: a.seo_title }, { keyword: kw?.phrase, domain: site.domain, facts: site.author_facts ?? [] });
 }
 
 /** Publish everything approved whose date has arrived. */
@@ -310,13 +252,29 @@ export async function runPublishing(opts: { siteId?: string; limit?: number } = 
   const arts = must(opts.siteId ? await q.eq("site_id", opts.siteId) : await q) as Article[];
   const siteCache = new Map<string, Site>();
   const out: string[] = [];
+  if (!arts.length) {
+    const sitesQ = db().from("sites").select("id,name");
+    for (const s of must(opts.siteId ? await sitesQ.eq("id", opts.siteId) : await sitesQ) as { id: string; name: string }[]) await logJob("publish", s.id, true, "Nothing to publish: no approved article is due today.");
+  }
+  const newToday = new Set<string>();
+  for (const s of new Set(arts.map((a) => a.site_id))) {
+    const n = (await db().from("articles").select("id", { count: "exact", head: true }).eq("site_id", s).eq("kind", "new").eq("status", "published").gte("published_at", `${todayUTC()}T00:00:00Z`)).count ?? 0;
+    if (n > 0) newToday.add(s);
+  }
   for (const a of arts) {
     try {
+      if (a.kind === "new" && newToday.has(a.site_id)) { // a backlog goes out one a day, never in a burst
+        const held = ((await db().from("articles").select("publish_date").eq("site_id", a.site_id).eq("status", "approved").gt("publish_date", todayUTC())).data ?? []) as { publish_date: string }[];
+        const days = (siteCache.get(a.site_id) ?? (await loadSite(a.site_id))).publish_days;
+        const d = nextSlot(todayUTC(), cleanDays(days), held.map((h) => h.publish_date));
+        await db().from("articles").update({ publish_date: d }).eq("id", a.id);
+        out.push(`moved:${a.title}:${d}`);
+        continue;
+      }
       let site = siteCache.get(a.site_id);
       if (!site) siteCache.set(a.site_id, (site = await loadSite(a.site_id)));
       // Fail closed: re-run the gate right before publishing. Anything that fails goes back to review.
-      const kwRow = a.keyword_id ? ((await db().from("keywords").select("phrase").eq("id", a.keyword_id).single()).data as { phrase: string } | null) : null;
-      const g = runGate({ title: a.title, slug: a.slug, metaDesc: a.meta_desc, html: a.html_body, seoTitle: (a as { seo_title?: string | null }).seo_title }, { keyword: kwRow?.phrase, domain: site.domain, facts: site.author_facts ?? [] });
+      const g = await gateArticle(site, a);
       if (!g.ok) {
         const why = `Sent back to review before publishing: ${gateSummary(g)}`;
         await db().from("articles").update({ status: "pending_review", notes: why.slice(0, 500) }).eq("id", a.id);
@@ -326,6 +284,7 @@ export async function runPublishing(opts: { siteId?: string; limit?: number } = 
       }
       const r = await publishArticle(site, a);
       await mergeProvenance(a.id, { published_at: new Date().toISOString(), wp_post_id: r.id, gate_recheck: "passed" });
+      if (a.kind === "new") newToday.add(a.site_id);
       out.push(`published:${site.name}:${r.link}`);
       await logJob("publish", site.id, true, r.link);
     } catch (e) {

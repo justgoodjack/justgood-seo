@@ -30,7 +30,7 @@ const PRIORITY: { key: string; label: string; test: (n: number) => boolean }[] =
   { key: "ten", label: "Priority 10 only", test: (n) => n === 10 },
   { key: "all", label: "Show all, including lower", test: () => true },
 ];
-const STATUS_LABEL: Record<string, string> = { new: "Unscheduled", scheduled: "Scheduled", drafted: "Drafted", published: "Published", skipped: "Skipped" };
+const STATUS_LABEL: Record<string, string> = { new: "New", scheduled: "In progress", drafted: "Drafted", published: "Published", skipped: "Skipped" };
 const NONE = "__none__";
 
 export function TopicsList({ siteId, rows }: { siteId: string; rows: TopicRow[] }) {
@@ -127,7 +127,7 @@ export function TopicsList({ siteId, rows }: { siteId: string; rows: TopicRow[] 
       )}
       <div className="listbar">
         {picked.length > 0
-          ? <><strong>{picked.length} selected</strong><button className="sm danger" disabled={busy} onClick={() => del({ ids: picked }, `Delete ${picked.length} topic${picked.length === 1 ? "" : "s"}? Articles already written from them are kept.`)}>Delete selected</button><button className="sm" onClick={clear}>Clear</button></>
+          ? <><strong>{picked.length} selected</strong><button className="sm mark" disabled={busy || picked.length > 6} title={picked.length > 6 ? "Pick up to 6 at a time" : undefined} onClick={async () => { setBusy(true); setMsg("Writing your questions"); try { await call(siteId, "start-interviews", { ids: picked }); router.push(`/sites/${siteId}/interview`); } catch (e) { setMsg((e as Error).message); setBusy(false); } }}>Interview me</button><button className="sm danger" disabled={busy} onClick={() => del({ ids: picked }, `Delete ${picked.length} topic${picked.length === 1 ? "" : "s"}? Articles already written from them are kept.`)}>Delete selected</button><button className="sm" onClick={clear}>Clear</button></>
           : <>
               <span className="muted">{filtering ? <>Showing <strong>{shown.length}</strong> of {scopeRows.length} topics</> : <>{scopeRows.length} topics</>}</span>
               {filtering && <button className="sm" onClick={reset}>Clear filters</button>}

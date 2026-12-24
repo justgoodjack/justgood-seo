@@ -7,5 +7,5 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   if (!cronAuthorized(req)) return unauthorized();
-  return NextResponse.json({ results: await runGeneration({ budgetMs: 200_000, maxItems: 6 }) });
+  return NextResponse.json({ results: await runGeneration({ maxItems: 3 }) });
 }

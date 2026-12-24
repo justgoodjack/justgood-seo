@@ -10,9 +10,10 @@ export function SiteNav({ id, review, queued }: { id: string; review: number; qu
   const b = `/sites/${id}`;
   const groups: Group[] = [
     { items: [{ href: b, label: "Overview" }] },
-    { title: "1 · Plan", items: [{ href: `${b}/topics`, label: "Topics" }, { href: `${b}/calendar`, label: "Calendar", badge: queued }] },
-    { title: "2 · Create", items: [{ href: `${b}/articles`, label: "Articles", badge: review }] },
-    { title: "3 · Grow", items: [{ href: `${b}/search-console`, label: "Search Console" }, { href: `${b}/ai-visibility`, label: "AI visibility" }, { href: `${b}/outreach`, label: "Outreach" }] },
+    { title: "1 · Your part", items: [{ href: `${b}/interview`, label: "Interview", badge: queued }, { href: `${b}/topics`, label: "Topics" }] },
+    { title: "2 · Review", items: [{ href: `${b}/articles`, label: "Articles", badge: review }] },
+    { title: "3 · Publish", items: [{ href: `${b}/calendar`, label: "Calendar" }] },
+    { title: "4 · Grow", items: [{ href: `${b}/search-console`, label: "Search Console" }, { href: `${b}/ai-visibility`, label: "AI visibility" }, { href: `${b}/outreach`, label: "Outreach" }] },
     { items: [{ href: `${b}/settings`, label: "Settings" }] },
   ];
   const active = (href: string) => (href === b ? path === b : path === href || path.startsWith(href + "/"));

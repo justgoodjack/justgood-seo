@@ -31,11 +31,6 @@ export function findCovered(phrase: string, list: Covered[], ownKeywordId?: stri
   return list.find((c) => c.keywordId !== ownKeywordId && matchesTitle(phrase, c.title)) ?? null;
 }
 
-/** Slower, meaning-based check (catches different wording). Only used right before writing. */
-export async function semanticCovered(site: Site, phrase: string): Promise<string | null> {
-  const hits = await relatedLinks(site.id, phrase, 1, null, { min: 0.85 }).catch(() => []);
-  return hits[0]?.title ?? null;
-}
 
 /** Mark not-yet-written topics that the blog already covers as skipped. */
 export async function markCoveredTopics(site: Site): Promise<{ checked: number; marked: number; examples: string[] }> {

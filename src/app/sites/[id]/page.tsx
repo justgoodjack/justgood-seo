@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { db, must } from "@/lib/db";
 import { Badge, fmtDate } from "@/components/Badge";
-import { buildCalItems, todayISO } from "@/lib/siteData";
+import { buildCalItems, getSite, todayISO } from "@/lib/siteData";
+import { progress } from "@/lib/material";
+import { cleanDays, runway } from "@/lib/queue";
 import type { Article, Keyword } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -15,21 +17,23 @@ export default async function Overview({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const keywords = must(await db().from("keywords").select("*").eq("site_id", id).limit(500)) as Keyword[];
   const articles = must(await db().from("articles").select("*").eq("site_id", id).order("created_at", { ascending: false }).limit(200)) as Article[];
-  const linkCount = (await db().from("internal_link_index").select("id", { count: "exact", head: true }).eq("site_id", id)).count ?? 0;
+  const site = await getSite(id);
   const jobs = must(await db().from("job_runs").select("*").eq("site_id", id).order("ran_at", { ascending: false }).limit(5)) as { id: string; job: string; ok: boolean; detail: string; ran_at: string }[];
   const b = `/sites/${id}`;
   const count = (st: string) => articles.filter((x) => x.status === st).length;
   const review = articles.filter((x) => x.status === "pending_review");
-  const scheduled = keywords.filter((k) => k.status === "scheduled").length;
-  const today = todayISO();
-  const upcoming = buildCalItems(articles, keywords).filter((i) => i.date >= today && i.status !== "published").sort((a, c) => a.date.localeCompare(c.date)).slice(0, 5);
-
+  const today = todayISO(), days = cleanDays(site.publish_days);
+  const upcoming = buildCalItems(articles).filter((i) => i.date >= today && i.status === "approved").sort((a, c) => a.date.localeCompare(c.date)).slice(0, 5);
+  const open = [...keywords.filter((k) => ["new", "scheduled"].includes(k.status)), ...articles.filter((x) => x.kind === "refresh" && x.status === "queued")].filter((x) => x.material?.answers?.length);
+  const ready = open.filter((x) => progress(x.material).ready).length;
+  const run = runway(today, days, articles.filter((x) => x.status === "approved" && x.kind === "new" && x.publish_date).map((x) => x.publish_date as string));
+  const fmt = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
+  const need = Math.max(0, days.length - ready - review.length - run.approved);
   const steps = [
-    { title: "Connect and check WordPress", text: "Test the login and index your existing posts so drafts can link to them.", href: `${b}/settings`, cta: "Open settings", done: linkCount > 0 || articles.length > 0 || keywords.length > 0 },
-    { title: "Find topics", text: "Mine Google suggestions and rank them for your niche.", href: `${b}/topics`, cta: "Find topics", done: keywords.length > 0 },
-    { title: "Plan the calendar", text: "Give the best topics a publish date.", href: `${b}/calendar`, cta: "Plan calendar", done: scheduled > 0 || articles.length > 0 },
-    { title: "Write drafts", text: "Write articles for topics due in the next 7 days.", href: `${b}/articles`, cta: "Write drafts", done: articles.length > 0 },
-    { title: "Review and approve", text: "Approved articles publish on their date by themselves.", href: `${b}/articles?status=pending_review`, cta: "Review drafts", done: count("approved") + count("published") > 0 },
+    { title: open.length ? `Answer ${open.length - ready} open interview${open.length - ready === 1 ? "" : "s"}` : "Do this week's interviews", text: `About 5 minutes each. You publish ${days.length} a week${need ? `, so ${need} more would fill it` : ", and you have enough lined up"}.`, href: `${b}/interview`, cta: open.length ? "Continue" : "Start", done: need === 0 && open.length === ready },
+    { title: ready ? `${ready} finished interview${ready === 1 ? " is" : "s are"} waiting to be written` : "Drafts are written from finished interviews", text: "Happens overnight. Every outside fact is checked against the page it came from.", href: `${b}/articles`, cta: "Write now", done: ready === 0 && articles.length > 0 },
+    { title: review.length ? `Read and approve ${review.length} draft${review.length === 1 ? "" : "s"}` : "Nothing to review", text: "Fix anything that does not sound like you.", href: `${b}/articles?status=pending_review`, cta: "Review", done: review.length === 0 },
+    { title: run.until ? `Covered until ${fmt(run.until)}` : `Nothing is ready for ${run.missed[0] ? fmt(run.missed[0]) : "the next publishing day"}`, text: "Approved articles go out by themselves on your publishing days.", href: `${b}/calendar`, cta: "Calendar", done: !!run.until },
   ];
   const next = steps.findIndex((s) => !s.done);
 
@@ -39,12 +43,12 @@ export default async function Overview({ params }: { params: Promise<{ id: strin
         <Link href={`${b}/articles?status=pending_review`} className="stat"><div className={`n ${review.length ? "attn" : ""}`}>{review.length}</div><div className="l">To review</div></Link>
         <Link href={`${b}/articles?status=approved`} className="stat"><div className="n c-blue">{count("approved")}</div><div className="l">Approved</div></Link>
         <Link href={`${b}/articles?status=published`} className="stat"><div className="n c-ok">{count("published")}</div><div className="l">Live</div></Link>
-        <Link href={`${b}/calendar`} className="stat"><div className="n">{scheduled}</div><div className="l">Topics queued</div></Link>
+        <Link href={`${b}/interview`} className="stat"><div className="n">{open.length}</div><div className="l">Interviews open</div></Link>
       </div>
 
-      {next !== -1 && (
+      {(
         <section className="section">
-          <div className="section-head"><h2>Get started</h2><span className="hint">{steps.filter((s) => s.done).length} of {steps.length} done</span></div>
+          <div className="section-head"><h2>This week</h2><span className="hint">{steps.filter((s) => s.done).length} of {steps.length} done</span></div>
           <div className="card pad0">
             {steps.map((s, i) => (
               <div key={s.title} className={`step ${i === next ? "current" : ""}`}>

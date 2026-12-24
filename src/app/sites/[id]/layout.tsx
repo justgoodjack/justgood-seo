@@ -10,7 +10,7 @@ export default async function SiteLayout({ children, params }: { children: React
   const { id } = await params;
   const site = await getSite(id);
   const arts = must(await db().from("articles").select("status").eq("site_id", id)) as { status: string }[];
-  const kws = must(await db().from("keywords").select("status").eq("site_id", id).eq("status", "scheduled")) as unknown[];
+  const kws = ((await db().from("keywords").select("id").eq("site_id", id).in("status", ["new", "scheduled"]).not("material->answers", "is", null)).data ?? []) as unknown[];
   const review = arts.filter((a) => a.status === "pending_review").length;
 
   return (
@@ -18,7 +18,7 @@ export default async function SiteLayout({ children, params }: { children: React
       <Link href="/" className="crumb">← All blogs</Link>
       <div className="sitehead">
         <h1>{site.name}</h1>
-        <span className={`badge ${site.publish_mode === "autopilot" ? "dark" : "blue"}`}>{site.publish_mode === "autopilot" ? "Autopilot" : "Batch preview"}</span>
+        <span className="badge blue">You approve every article</span>
         <a href={site.wp_url} target="_blank" rel="noreferrer" className="mono" style={{ marginLeft: "auto" }}>{site.domain} ↗</a>
       </div>
       <div className="sitegrid">

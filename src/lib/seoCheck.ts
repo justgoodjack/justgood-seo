@@ -78,7 +78,7 @@ export function checkSeo(i: SeoInput): SeoResult {
   add("opening", "geo", "The opening answers the question quickly", wordCount(first) >= 15 && wordCount(first) <= 75 && has(first), "The first paragraph should state the answer and use the keyword.", 2);
   const faqHead = headings.some((h) => /frequently asked|faq/i.test(h.text));
   const faqQs = headings.filter((h) => h.level === 3 && /\?\s*$/.test(h.text)).length;
-  add("faq", "geo", "Has a Frequently Asked Questions section", faqHead && faqQs >= 3, faqHead ? `${faqQs} questions in the FAQ. Aim for 3 or more.` : "Add an FAQ with question headings. AI assistants pull from these.", 3);
+  if (faqHead) add("faq", "geo", "The FAQ has at least 3 questions", faqQs >= 3, `${faqQs} questions in the FAQ. Add more or drop the section.`, 1);
   add("structure", "geo", "Uses a list or comparison table", /<table/i.test(i.html) || /<(ul|ol)[\s>]/i.test(i.html), "Lists and tables are easy for AI to quote.", 2);
   add("cited", "geo", "Cites at least 3 sources", external >= 3, `${external} outside source link${external === 1 ? "" : "s"}. AI assistants prefer pages that cite their sources.`, 3);
   const facts = (text.match(/\b\d[\d,.]*%?/g) ?? []).length;
@@ -106,5 +106,3 @@ export function checkSeo(i: SeoInput): SeoResult {
 
 /** Checks that must pass before an article is approved (the editor offers "Approve anyway"). */
 export const HARD_CHECKS = new Set(["invented", "feedback", "credential", "absolute", "take"]);
-/** Same, for autopilot: a person is not there to write a take, so only honesty checks block it. */
-export const AUTOPILOT_HARD = new Set(["invented", "feedback", "credential", "absolute"]);

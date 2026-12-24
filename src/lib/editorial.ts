@@ -1,5 +1,7 @@
 // Editorial defects a human reviewer notices at once and a score never shows.
 // Every rule here comes from a real defect found on the live site on 2026-12-23. Pure functions.
+import { needsCare } from "./care";
+
 export interface EditorialIssue { id: string; label: string; detail: string; critical: boolean }
 
 const text = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&#8217;|&rsquo;/g, "'").replace(/&#822[01];|&quot;/g, '"').replace(/&amp;/g, "&").replace(/&#\d+;|&\w+;/g, " ").replace(/\s+/g, " ").replace(/\s+([.,;:!?])/g, "$1").trim();
@@ -55,7 +57,7 @@ export function editorialIssues(a: { title: string; html: string }, o: { keyword
     if (u.pathname === "/" && !u.search) bare.push(u.hostname.replace(/^www\./, ""));
   }
   if (bare.length) add("bare-source", "Links to a home page instead of the actual source", `${[...new Set(bare)].join(", ")}. Link the exact page that supports the claim, or cut the claim.`);
-  if (external === 0) add("no-source", "No outside sources", "Your About page tells readers every story shows its sources.");
+  if (external === 0) add("no-source", "No outside sources", "Health and money stories need at least one. For a personal story it is fine, but say so on your About page.", needsCare(`${a.title} ${o.keyword ?? ""}`));
 
   // 6. Printed doubts about its own research.
   const doubt = text(html).match(/[^.!?]*\b(?:I|we) have(?: not|n't) (?:checked|verified|confirmed|read)\b[^.!?]*[.!?]/i);

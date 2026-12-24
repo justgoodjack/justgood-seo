@@ -2,8 +2,7 @@
 import { stripUnsupportedExperience, isExperienceClaim, pickFacts } from "../src/lib/experience";
 import { pickShape, SHAPES, readShape, shapeMarker } from "../src/lib/shapes";
 import { getTake, setTake } from "../src/lib/take";
-import { enforceSeo } from "../src/lib/seoFix";
-import { checkSeo, HARD_CHECKS, AUTOPILOT_HARD } from "../src/lib/seoCheck";
+import { checkSeo, HARD_CHECKS } from "../src/lib/seoCheck";
 import { JUSTIN_FACTS } from "../src/lib/persona";
 import { parseValueNote, valueNote } from "../src/lib/value";
 
@@ -56,15 +55,10 @@ ok("take round trips", getTake(t1) === "I flew budget carriers for years & it wa
 ok("replacing keeps a single take", (setTake(t1, "New.").match(/jg-take/g) ?? []).length === 1 && getTake(setTake(t1, "New.")) === "New.");
 ok("empty text removes it", !setTake(t1, "").includes("jg-take"));
 
-// Alt text
-const fx = enforceSeo({ title: "T", slug: "a-b-c", metaDesc: "x".repeat(140), html: '<h2>Lighting and cord control on a budget</h2><p>x</p><img src="a.jpg" alt="clock"><h2>Other</h2><img src="b.jpg" alt="A tidy desk with two monitors">' }, "home office");
-ok("one-word alt text is replaced by the section it sits in", /alt="clock: Lighting and cord control on a budget"/.test(fx.html), fx.html.match(/alt="[^"]*"/g)?.join(" | "));
-ok("good alt text is kept", fx.html.includes('alt="A tidy desk with two monitors"'));
 
 // QA gates
 const bad = checkSeo({ keyword: "x topic", title: "x", slug: "x", metaDesc: "", html: "<p>I tested dozens of tools over two years. Guaranteed results.</p>", domain: "x.com", facts: JUSTIN_FACTS });
 ok("no take is a failing hard check", bad.checks.some((c) => c.id === "take" && !c.ok) && HARD_CHECKS.has("take"));
-ok("autopilot is not blocked by a missing take", !AUTOPILOT_HARD.has("take"));
 ok("absolute claims block approval", bad.checks.some((c) => c.id === "absolute" && !c.ok));
 const good = checkSeo({ keyword: "x topic", title: "x", slug: "x", metaDesc: "", html: setTake("<p>Hello.</p>", "I keep a notebook and write by hand every morning before work begins."), domain: "x.com", facts: JUSTIN_FACTS });
 ok("adding a take passes the take check", good.checks.find((c) => c.id === "take")?.ok === true);

@@ -24,14 +24,8 @@ function describe(action: string, d: Record<string, unknown>): Summary {
         : { title: "Couldn't tell", lines: [d.keys && (d.keys as string[]).length ? "WordPress did not answer the read-back request. Try again." : "Set your SEO plugin (Rank Math or Yoast) in the settings first."] };
     case "test-post":
       return { title: "A test draft was created in WordPress", lines: [`Look for "SEO Engine test draft" under Posts, Drafts in your WordPress admin (post number ${d.id})`, "You can delete it from there. Nothing was published."] };
-    case "respread-calendar": {
-      const fmt = (m: Record<string, number>) => Object.entries(m ?? {}).map(([k, v]) => `${k} ${v}`).join(", ") || "none";
-      return num("total") ? { title: `Re-spread ${plural(num("total"), "scheduled topic")} across your columns`, lines: [`Before: ${fmt(d.before as Record<string, number>)}`, `After: ${fmt(d.after as Record<string, number>)}`, `${plural(num("moved"), "topic")} moved to a new day, ${plural(num("swappedIn"), "topic")} pulled in from the pool, ${plural(num("returnedToPool"), "topic")} returned to the pool`, "Dates stay the same. Articles already written are not touched."] } : { title: "Nothing to re-spread", lines: ["There are no scheduled topics waiting to be written."] };
-    }
-    case "thin-posts": {
-      const ps = (d.posts as { title: string; words: number }[]) ?? [];
-      return num("thin") ? { title: `${plural(num("thin"), "thin post")} (${num("thinShare")}% of your ${num("total")} posts)`, lines: [...ps.slice(0, 8).map((p) => `${p.words} words: ${p.title}`), num("queued") ? `${plural(num("queued"), "post")} queued for a full rewrite. Find them in Articles after the next run.` : "Press \"Queue thin posts for rewrite\" to have each one rewritten as a full article for you to review."] } : { title: "No thin posts", lines: [`All ${num("total")} posts have 800+ words.`] };
-    }
+    case "ideas":
+      return num("added") ? { title: `Added ${plural(num("added"), "topic")} from your own experience`, lines: [...((d.ideas as string[]) ?? []), "Go to Interview to start on them."] } : { title: "No new ideas this time", lines: ["Add more detail to your author profile in Settings, then try again."] };
     case "merge-ideas":
       return num("merged") ? { title: `Merged ${plural(num("merged"), "topic")} that repeat another idea`, lines: [...((d.examples as string[]) ?? []), "Only the best topic for each idea stays in the pool."] } : { title: "Every topic is a different idea", lines: [`Checked ${plural(num("checked"), "topic")}.`] };
     case "sort-columns": {
@@ -48,34 +42,27 @@ function describe(action: string, d: Record<string, unknown>): Summary {
       return { title: `Indexed ${plural(num("indexedNow"), "post")}`, lines: [`${plural(num("totalOnSite"), "published post")} on your site`, ...(num("remaining") > 0 ? [`${num("remaining")} more to go. Run this again to continue.`] : ["Everything is indexed"])] };
     case "mine-keywords":
       return { title: `Found ${plural(num("strong"), "new topic")} at priority 8 or higher`, lines: [...(num("added") > num("strong") ? [`${num("added") - num("strong")} lower-priority ideas were saved but are hidden`] : []), `Looked through ${num("candidates")} Google suggestions`, ...(num("similarSkipped") ? [`Skipped ${num("similarSkipped")} that were too similar to topics you already have`] : [])] };
-    case "build-calendar":
-      return num("scheduled") ? { title: `Scheduled ${plural(num("scheduled"), "topic")}`, lines: [`From ${d.firstDate} to ${d.lastDate}, filling the open days`, ...(d.mix && Object.keys(d.mix as object).length ? [`Mix: ${Object.entries(d.mix as Record<string, number>).map(([k, v]) => `${k} ${v}`).join(", ")}`] : []), ...(num("sameIdeaSkipped") ? [`${plural(num("sameIdeaSkipped"), "topic")} left out because they repeat another idea`] : []), "No cluster is scheduled next to itself", ...(num("openDays") ? [`${plural(num("openDays"), "day")} left open: only that many priority 8+ topics were available. Find more topics.`] : []), ...(num("unavoidable") ? [`${num("unavoidable")} had to sit next to the same cluster because there wasn't enough variety.`] : [])] } : { title: "Nothing to schedule", lines: [num("openDays") ? "There are open days, but no unscheduled priority 8+ topics left. Find more topics." : "Every day in the next 30 days already has a post at this rhythm."] };
     case "assign-categories":
       return num("checked") === 0 ? { title: "Every draft already has a category", lines: [] } : { title: `Picked a category for ${plural(num("assigned"), "draft")}`, lines: [...(num("undecided") ? [`${num("undecided")} couldn't be decided. Open them and choose by hand.`] : []), "You can change any of them on the article."] };
-    case "fill-gaps": {
-      const open = (d.stillOpen as string[] | undefined) ?? [];
-      const fmt = (x: string) => new Date(x + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
-      const lines = [
-        ...(num("overdueMoved") ? [`${plural(num("overdueMoved"), "topic")} left behind in the past went back to the pool`] : []),
-        ...(num("doubleBooked") ? [`${plural(num("doubleBooked"), "double-booked day")} fixed`] : []),
-        ...(open.length ? [`Still empty: ${open.slice(0, 8).map(fmt).join(", ")}${open.length > 8 ? ` and ${open.length - 8} more` : ""}. There are no more priority 8+ topics to use. Find more topics, then fill again.`] : []),
-        ...(num("unavoidable") ? [`${num("unavoidable")} had to sit near the same cluster because there wasn't enough variety`] : []),
-      ];
-      return num("gaps") === 0 ? { title: "No gaps. Every day is covered.", lines } : { title: open.length ? `Filled ${num("filled")} of ${num("gaps")} empty days` : `Filled all ${num("filled")} empty days`, lines };
-    }
-    case "rebalance-calendar":
-      return num("total") < 2 ? { title: "Nothing to spread out", lines: ["You need at least two scheduled topics that haven't been written yet."] } : { title: num("moved") ? `Moved ${plural(num("moved"), "topic")} to new dates` : "Already well spread out", lines: [num("unavoidable") ? `${num("unavoidable")} still sit near the same cluster. There isn't enough variety left to avoid it.` : "No cluster sits next to itself"] };
     case "generate":
     case "publish-due": {
       const rows = (d.results as string[] | undefined) ?? [];
-      if (!rows.length) return { title: action === "generate" ? "Nothing is due to be written yet" : "Nothing is due to publish", lines: action === "generate" ? ["Topics need a date within the next 7 days. Build the calendar first."] : [] };
+      if (!rows.length) return { title: "Nothing is due to publish today", lines: [] };
       const lines = rows.map((r) => {
-        const [kind, , ...rest] = r.split(":");
-        const text = rest.join(":");
-        return kind === "ERROR" ? `Problem: ${text}` : kind === "published" ? `Published ${text}` : kind === "refresh" ? "Rewrote a slipping post" : `Wrote a draft: ${text}`;
+        const [kind, , ...rest] = r.split(":"), text = rest.join(":");
+        switch (kind) {
+          case "ERROR": return `Problem: ${text}`;
+          case "published": return `Published ${text}`;
+          case "refresh": return `Rewrote: ${text}`;
+          case "skipped": return `Not written, too close to something you have: ${text}`;
+          case "BLOCKED": return `Not published: ${text}`;
+          case "moved": return `Held for ${text}, so two articles don't go out on one day`;
+          case "idle": case "later": return text;
+          default: return `Wrote: ${text}`;
+        }
       });
-      const bad = rows.filter((r) => r.startsWith("ERROR")).length;
-      return { title: bad && bad === rows.length ? "That didn't work" : action === "generate" ? `Finished ${plural(rows.length - bad, "draft")}` : `Published ${plural(rows.length - bad, "article")}`, lines };
+      const good = rows.filter((r) => /^(draft|refresh|published):/.test(r)).length, bad = rows.filter((r) => /^(ERROR|BLOCKED)/.test(r)).length;
+      return { title: good ? (action === "generate" ? `Wrote ${plural(good, "article")}` : `Published ${plural(good, "article")}`) : bad ? "That didn't work" : action === "generate" ? "Nothing to write yet" : "Nothing published", lines };
     }
     case "gsc-sync":
       return { title: `Checked ${plural(num("pages"), "page")}`, lines: [`${plural(num("candidates"), "post")} look like they're slipping`, `${plural(num("queued"), "rewrite")} queued for review`] };

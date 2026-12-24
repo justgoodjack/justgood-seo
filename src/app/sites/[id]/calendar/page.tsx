@@ -1,57 +1,41 @@
 import Link from "next/link";
 import { db, must } from "@/lib/db";
-import { PlanControls } from "@/components/PlanControls";
+import { PublishDays } from "@/components/PublishDays";
 import { ContentCalendar } from "@/components/ContentCalendar";
 import { Badge, fmtDate } from "@/components/Badge";
 import { buildCalItems, getSite, todayISO } from "@/lib/siteData";
-import { MIN_PRIORITY } from "@/lib/priority";
-import { coverage } from "@/lib/coverage";
-import type { Article, Keyword } from "@/lib/types";
+import { cleanDays, runway } from "@/lib/queue";
+import type { Article } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export default async function CalendarPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const site = await getSite(id);
-  const keywords = must(await db().from("keywords").select("*").eq("site_id", id).limit(500)) as Keyword[];
   const articles = must(await db().from("articles").select("*").eq("site_id", id).limit(300)) as Article[];
-  const items = buildCalItems(articles, keywords);
+  const items = buildCalItems(articles);
   const sorted = [...items].sort((a, b) => a.date.localeCompare(b.date));
-  const today = todayISO();
-  const cov = coverage(today, items.map((i) => ({ date: i.date, kind: i.kind, status: i.status })));
-  const emptyDates = cov.days.filter((d) => d.state === "empty").map((d) => d.date);
-  const fmt = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  const unscheduled = keywords.filter((k) => k.status === "new" && k.priority >= MIN_PRIORITY).length;
+  const today = todayISO(), days = cleanDays(site.publish_days);
+  const run = runway(today, days, articles.filter((a) => a.status === "approved" && a.kind === "new" && a.publish_date).map((a) => a.publish_date as string));
+  const fmt = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
   return (
     <>
-      <div className="pagehead">
-        <div>
-          <p className="eyebrow">Step 1 · Plan</p>
-          <h2 className="ptitle">Calendar</h2>
-          <p className="lede">When each article goes live. {unscheduled > 0 ? `${unscheduled} priority ${MIN_PRIORITY}+ topics are waiting for a date.` : `Every priority ${MIN_PRIORITY}+ topic has a date.`} Topics from the same cluster are never placed next to each other. Click a day to see or remove what's on it.</p>
-        </div>
-        <PlanControls siteId={id} cadence={site.cadence_per_month} empty={emptyDates.length} />
+      <div className="pagehead"><div>
+        <p className="eyebrow">Step 3 · Publish</p>
+        <h2 className="ptitle">Calendar</h2>
+        <p className="lede">Only approved articles hold a date. When you approve one, it takes the next open publishing day. Never more than one new article a day.</p>
+      </div></div>
+      <div className={`callout ${run.until ? "ok" : ""}`}>
+        <span>{run.until ? <><strong>You’re covered until {fmt(run.until)}.</strong> {run.approved} approved article{run.approved === 1 ? "" : "s"} waiting.</> : <><strong>Nothing is ready for {run.missed[0] ? fmt(run.missed[0]) : "the next publishing day"}.</strong> <Link href={`/sites/${id}/interview`}>Do an interview</Link> or <Link href={`/sites/${id}/articles?status=pending_review`}>approve a draft</Link>.</>}
+          {run.until && run.missed.length > 0 && <> Next open days: {run.missed.map(fmt).join(", ")}.</>}</span>
       </div>
-      <div className="card">
-        <div className="row between" style={{ marginBottom: 10 }}>
-          <strong>Daily coverage, next {cov.days.length} days</strong>
-          <span className="muted"><span className="c-ok"><b>{cov.ready}</b> ready</span> &nbsp;·&nbsp; <span className="c-blue"><b>{cov.planned}</b> need work</span> &nbsp;·&nbsp; <span className={cov.empty ? "c-bad" : ""}><b>{cov.empty}</b> empty</span></span>
-        </div>
-        <div className="cover" role="img" aria-label={`${cov.ready} ready, ${cov.planned} need work, ${cov.empty} empty`}>
-          {cov.days.map((d) => <span key={d.date} className={`cv s-${d.state}`} title={`${fmt(d.date)}: ${d.state === "ready" ? "approved, will post" : d.state === "planned" ? "planned, still needs writing or approval" : "nothing scheduled"}`} />)}
-        </div>
-        <p className="muted" style={{ margin: "10px 0 0" }}>
-          {cov.empty > 0 ? <><b className="c-bad">Nothing will post on:</b> {emptyDates.slice(0, 10).map(fmt).join(", ")}{emptyDates.length > 10 ? ` and ${emptyDates.length - 10} more` : ""}. Use the Fill button above.</>
-            : cov.planned > 0 ? <>Every day has something lined up. {cov.planned} still need to be written or approved before they can post. <Link href={`/sites/${id}/articles`}>Open Articles</Link></> : "Every day is ready to post."}
-        </p>
-      </div>
-      {keywords.length === 0 && <div className="callout">No topics yet. <Link href={`/sites/${id}/topics`}>Find some topics first</Link>, then come back to plan them.</div>}
-      <ContentCalendar siteId={id} items={items} today={today} gapDates={emptyDates} list={
+      <div className="card"><p style={{ margin: "0 0 10px", fontWeight: 700 }}>Publishing days</p><PublishDays siteId={id} days={days} /><p className="muted" style={{ margin: "10px 0 0" }}>Three good ones a week beats seven thin ones. An open day is fine.</p></div>
+      <ContentCalendar siteId={id} items={items} today={today} gapDates={run.missed} list={
         <div className="card pad0 tablewrap"><table>
-          <thead><tr><th>Date</th><th>Title or topic</th><th>Status</th></tr></thead>
+          <thead><tr><th>Date</th><th>Title</th><th>Status</th></tr></thead>
           <tbody>
-            {sorted.map((i) => (<tr key={i.kind + i.id}><td style={{ whiteSpace: "nowrap" }}>{fmtDate(i.date)}</td><td>{i.href ? <Link href={i.href}>{i.label}</Link> : <span style={{ fontWeight: 600 }}>{i.label}</span>}</td><td><Badge status={i.status} /></td></tr>))}
-            {sorted.length === 0 && <tr><td colSpan={3} className="empty">Nothing is scheduled yet.</td></tr>}
+            {sorted.map((i) => (<tr key={i.id}><td style={{ whiteSpace: "nowrap" }}>{fmtDate(i.date)}</td><td>{i.href ? <Link href={i.href}>{i.label}</Link> : i.label}</td><td><Badge status={i.status} /></td></tr>))}
+            {sorted.length === 0 && <tr><td colSpan={3} className="empty">Nothing is approved yet.</td></tr>}
           </tbody>
         </table></div>
       } />

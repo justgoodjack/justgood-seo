@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db, must } from "@/lib/db";
 import { WP } from "@/lib/wordpress";
-import { buildCalendar, fillGaps, mineKeywords, rebalanceCalendar, respreadCalendar } from "@/lib/keywords";
+import { mineKeywords } from "@/lib/keywords";
+import { ideasFromExperience, MIGRATION, saveAnswers, skipInterview, startInterviews, startRewrite } from "@/lib/interview";
+import { cleanDays } from "@/lib/queue";
 import { syncExistingPosts } from "@/lib/linker";
 import { markCoveredTopics, duplicateGroups } from "@/lib/covered";
-import { findThinPosts } from "@/lib/thin";
 import { mergeSameIdeaTopics, sortClustersIntoColumns } from "@/lib/planning";
 import { deleteArticle, runGeneration, runPublishing, saveCategory } from "@/lib/pipeline";
 import { loadCategories, suggestCategory } from "@/lib/categories";
@@ -54,18 +55,23 @@ export async function POST(req: NextRequest, { params }: Ctx) {
       }
       case "test-seo": return NextResponse.json({ ok: true, ...(await new WP(site).testSeoFields()) });
       case "test-post": return NextResponse.json({ ok: true, ...(await new WP(site).testDraft()) });
-      case "respread-calendar": return NextResponse.json(await respreadCalendar(site, { today: body.today }));
-      case "thin-posts": return NextResponse.json(await findThinPosts(site, !!body.queue));
       case "merge-ideas": return NextResponse.json(await mergeSameIdeaTopics(site));
       case "sort-columns": return NextResponse.json(await sortClustersIntoColumns(site));
       case "find-duplicates": return NextResponse.json({ groups: await duplicateGroups(site) });
       case "mark-covered": return NextResponse.json(await markCoveredTopics(site));
       case "sync-posts": return NextResponse.json(await syncExistingPosts(site, 40));
       case "mine-keywords": return NextResponse.json(await mineKeywords(site, body.seeds));
-      case "fill-gaps": return NextResponse.json(await fillGaps(site, { today: body.today }));
-      case "rebalance-calendar": return NextResponse.json(await rebalanceCalendar(site));
-      case "build-calendar": return NextResponse.json(await buildCalendar(site, { days: 30, cadence: body.cadence, today: body.today }));
-      case "generate": return NextResponse.json({ results: await runGeneration({ siteId: id, budgetMs: 240_000, maxItems: body.count ?? 3 }) });
+      case "ideas": return NextResponse.json(await ideasFromExperience(site));
+      case "start-interviews": return NextResponse.json(await startInterviews(site, { ids: Array.isArray(body.ids) ? body.ids.slice(0, 6) : undefined, topic: typeof body.topic === "string" ? body.topic : undefined, count: Number(body.count) || undefined }));
+      case "start-rewrite": return NextResponse.json(await startRewrite(site, Number(body.post_id)));
+      case "save-answers": return NextResponse.json(await saveAnswers(site, body.kind === "rewrite" ? "rewrite" : "topic", String(body.id), Array.isArray(body.answers) ? body.answers : [], Array.isArray(body.photos) ? body.photos : undefined));
+      case "skip-interview": return NextResponse.json(await skipInterview(site, body.kind === "rewrite" ? "rewrite" : "topic", String(body.id)));
+      case "publish-days": {
+        const { error } = await db().from("sites").update({ publish_days: cleanDays(body.days) }).eq("id", id);
+        if (error) throw new Error(/publish_days/.test(error.message) ? MIGRATION : error.message);
+        return NextResponse.json({ ok: true, days: cleanDays(body.days) });
+      }
+      case "generate": return NextResponse.json({ results: await runGeneration({ siteId: id, maxItems: body.count ?? 2, only: typeof body.only === "string" ? body.only : undefined }) });
       case "publish-due": return NextResponse.json({ results: await runPublishing({ siteId: id }) });
       case "gsc-sync": return NextResponse.json(await syncGsc(site));
       case "seed-geo": return NextResponse.json({ prompts: await seedGeoPrompts(site) });

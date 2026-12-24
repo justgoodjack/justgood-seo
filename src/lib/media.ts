@@ -19,18 +19,6 @@ export async function generateImage(prompt: string): Promise<Buffer | null> {
   return b64 ? Buffer.from(b64, "base64") : null;
 }
 
-/** Top relevant YouTube video ID for a topic, or null. Costs 100 quota units of 10,000/day. */
-export async function findYouTubeVideo(query: string): Promise<{ id: string; title: string } | null> {
-  const key = env("YOUTUBE_API_KEY", false);
-  if (!key) return null;
-  const u = new URL("https://www.googleapis.com/youtube/v3/search");
-  u.search = new URLSearchParams({ part: "snippet", q: query, type: "video", maxResults: "1", videoEmbeddable: "true", safeSearch: "strict", key }).toString();
-  const res = await fetch(u);
-  if (!res.ok) return null;
-  const data = await res.json();
-  const item = data.items?.[0];
-  return item ? { id: item.id.videoId, title: item.snippet.title } : null;
-}
 
 export interface StockPhoto { bytes: Buffer; credit: string; stockId: string }
 

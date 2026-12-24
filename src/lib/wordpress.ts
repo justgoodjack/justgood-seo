@@ -253,7 +253,7 @@ export class WP {
   }
 
   async getPostRaw(id: number) {
-    return this.json<{ id: number; link: string; title: { raw: string }; content: { raw: string } }>(
+    return this.json<{ id: number; link: string; slug?: string; title: { raw: string }; content: { raw: string } }>(
       await this.req(`/wp/v2/posts/${id}`, {}, "?context=edit"),
     );
   }

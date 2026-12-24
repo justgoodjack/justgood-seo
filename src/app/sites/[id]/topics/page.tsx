@@ -15,11 +15,11 @@ export default async function Topics({ params }: { params: Promise<{ id: string 
     <>
       <div className="pagehead">
         <div>
-          <p className="eyebrow">Step 1 · Plan</p>
+          <p className="eyebrow">Step 1 · Your part</p>
           <h2 className="ptitle">Topics</h2>
-          <p className="lede">Ideas for articles, mined from Google suggestions and ranked for your niche. Only priority 8 to 10 is shown and scheduled. Delete the ones you don't want, then give the rest dates on the <Link href={`/sites/${id}/calendar`}>Calendar</Link>.</p>
+          <p className="lede">The best ideas come from what you have done. Tick the ones you have something to say about and press Interview me. Delete the rest.</p>
         </div>
-        <div className="row"><ActionButton url={`/api/sites/${id}/mine-keywords`} label="Find more topics" mark /></div>
+        <div className="row"><ActionButton url={`/api/sites/${id}/ideas`} label="Ideas from my experience" mark /><ActionButton url={`/api/sites/${id}/mine-keywords`} label="Ideas from Google searches" /><ActionButton url={`/api/sites/${id}/sort-columns`} label="Sort into columns" /><ActionButton url={`/api/sites/${id}/merge-ideas`} label="Merge repeats" /><ActionButton url={`/api/sites/${id}/mark-covered`} label="Skip topics already covered" /></div>
       </div>
       {site.seed_topics.length === 0 && <div className="callout">No seed topics yet. <Link href={`/sites/${id}/settings`}>Add a few in Settings</Link> so the search knows where to look.</div>}
       {site.seed_topics.length > 0 && <p className="muted" style={{ marginTop: -8, marginBottom: 14 }}>Searching from: {site.seed_topics.join(", ")}. <Link href={`/sites/${id}/settings`}>Change</Link></p>}

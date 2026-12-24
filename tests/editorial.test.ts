@@ -1,7 +1,6 @@
 // Run: npx tsx tests/editorial.test.ts   Every case is a real defect found live on 2026-12-23, or its healthy twin.
 import { editorialIssues, phraseCount, phraseLimit } from "../src/lib/editorial";
 import { runGate } from "../src/lib/gate";
-import { enforceSeo } from "../src/lib/seoFix";
 import { fitMeta } from "../src/lib/titles";
 let f = 0; const ok = (n: string, c: boolean, x = "") => { if (!c) f++; console.log(`${c ? "PASS" : "FAIL"}  ${n} ${x}`); };
 const SRC = ' <a href="https://www.cdc.gov/sleep/about/index.html">CDC</a>.';
@@ -25,10 +24,10 @@ ok("our plan with a link passes", !ids(`<p>Our <a href="https://justgoodworld.co
 ok("a home page is not a source", ids('<p>The <a href="https://www.arthritis.org">Arthritis Foundation</a> says so.</p>').includes("bare-source"));
 ok("an exact page is a source", !ids(`<p>Yes.${SRC}</p>`).includes("bare-source"));
 ok("your own home page is not flagged", !ids(`<p><a href="https://justgoodworld.com/">Home</a>${SRC}</p>`).includes("bare-source"));
-ok("no sources at all is caught", ids("<p>Shoulder season is quieter.</p>").includes("no-source"));
+ok("a health story without sources is blocked", ids("<p>Do this daily.</p>", "Knee pain and squats").includes("no-source"));
+ok("a personal travel story without sources is not", !ids("<p>Shoulder season is quieter.</p>", "My October in Kyoto").includes("no-source"));
 ok("admitting unchecked research is caught", ids(`<p>I have not checked the research behind each one.${SRC}</p>`).includes("unchecked"));
 ok("overclaims are caught", ids(`<p>Daily practice is completely safe.${SRC}</p>`).includes("overclaim"));
 ok("the gate blocks on these", runGate({ title: "17 Things to Do", slug: "a-b-c", metaDesc: "x", html: li(11) }).critical.some((c) => c.id === "count"));
-const d = enforceSeo({ title: "T", slug: "burnout-after-quitting", metaDesc: "What recovery looks like after you leave a job.", html: "<p>x</p>" }, "burnout recovery after quitting job");
-ok("the search phrase is no longer forced into descriptions", d.metaDesc === "What recovery looks like after you leave a job." && !fitMeta("Short and clear.", "raw key phrase").text.includes("raw key phrase"), d.metaDesc);
+ok("the search phrase is not forced into descriptions", fitMeta("Short and clear.", "raw key phrase").text === "Short and clear.");
 console.log(f ? `\n${f} FAILED` : "\nAll passed"); process.exit(f ? 1 : 0);

@@ -25,16 +25,16 @@ export function groupBySimilarity(vectors: number[][], blockers: number[][], thr
 /** Texts for what is already planned or written: article titles and scheduled/finished topics. */
 async function existingTexts(site: Site): Promise<string[]> {
   const arts = ((await db().from("articles").select("title,meta_desc").eq("site_id", site.id).not("status", "in", "(rejected,failed)").limit(200)).data ?? []) as { title: string; meta_desc: string | null }[];
-  const kws = ((await db().from("keywords").select("phrase").eq("site_id", site.id).in("status", ["scheduled", "drafted", "published"]).limit(300)).data ?? []) as { phrase: string }[];
+  const kws = ((await db().from("keywords").select("phrase").eq("site_id", site.id).in("status", ["drafted", "published"]).limit(300)).data ?? []) as { phrase: string }[];
   return [...arts.map((a) => a.title).filter(Boolean), ...kws.map((k) => k.phrase)];
 }
 
 /** Keep one topic per idea, and none that repeat what the blog already has. If embeddings are unavailable, returns the pool unchanged. */
-export async function oneTopicPerIdea(site: Site, pool: Keyword[]): Promise<{ pool: Keyword[]; dropped: { kw: Keyword; of: string }[] }> {
+export async function oneTopicPerIdea(site: Site, pool: Keyword[], also: string[] = []): Promise<{ pool: Keyword[]; dropped: { kw: Keyword; of: string }[] }> {
   if (pool.length < 2) return { pool, dropped: [] };
   try {
     const capped = pool.slice(0, 250);
-    const have = await existingTexts(site);
+    const have = [...(await existingTexts(site)), ...also];
     const vecs = await embedMany([...capped.map((k) => k.phrase), ...have]);
     const topicVecs = vecs.slice(0, capped.length), blockVecs = vecs.slice(capped.length);
     const { kept, dropped } = groupBySimilarity(topicVecs, blockVecs);
@@ -56,7 +56,7 @@ export async function mergeSameIdeaTopics(site: Site) {
 // ---- columns ----
 export const columnNames = (site: Site) => (site.columns?.length ? site.columns.map((c) => c.name) : DEFAULT_COLUMNS);
 export function columnLookup(site: Site): (cluster: string | null) => string | null {
-  const m = new Map<string, string>();
+  const m = new Map<string, string>(columnNames(site).map((n) => [n.toLowerCase(), n])); // a cluster may already be a column name
   for (const c of site.columns ?? []) for (const cl of c.clusters) m.set(cl.toLowerCase(), c.name);
   return (cluster) => (cluster ? m.get(cluster.toLowerCase()) ?? null : null);
 }

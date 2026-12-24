@@ -4,6 +4,8 @@ import { deleteArticle } from "@/lib/pipeline";
 import { runGate, gateSummary } from "@/lib/gate";
 import { mergeProvenance } from "@/lib/provenance";
 import { getTake } from "@/lib/take";
+import { cleanDays, placeInQueue } from "@/lib/queue";
+import { todayUTC } from "@/lib/config";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -23,6 +25,14 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
       const next = { ...cur, ...patch } as typeof cur;
       const g = runGate({ title: next.title, slug: next.slug, metaDesc: next.meta_desc, html: next.html_body, seoTitle: next.seo_title }, { keyword: kw?.phrase, domain: site.domain, facts: site.author_facts ?? [] });
       if (!g.ok) return NextResponse.json({ error: `Blocked, not approved: ${gateSummary(g)}`, critical: g.critical, polish: g.polish }, { status: 422 });
+      // Approval gives the article its place: the date chosen if it is free, otherwise the next open publishing day.
+      const full = cur as typeof cur & { kind: string; publish_date: string | null };
+      if (full.kind === "refresh") patch.publish_date = todayUTC();
+      else {
+        const s2 = (await db().from("sites").select("*").eq("id", cur.site_id).single()).data as { publish_days?: number[] } | null;
+        const held = ((await db().from("articles").select("publish_date").eq("site_id", cur.site_id).eq("kind", "new").in("status", ["approved", "published"]).neq("id", id).gte("publish_date", todayUTC())).data ?? []) as { publish_date: string }[];
+        patch.publish_date = placeInQueue(("publish_date" in patch ? patch.publish_date : full.publish_date) as string | null, todayUTC(), cleanDays(s2?.publish_days), held.map((h) => h.publish_date));
+      }
       await mergeProvenance(id, { approved_at: new Date().toISOString(), approved_by: "owner (dashboard)", gate: { critical: 0, polish: g.polish.length }, take: getTake(next.html_body), take_chars: getTake(next.html_body).length });
     }
     must(await db().from("articles").update(patch).eq("id", id).select("id"));
@@ -31,7 +41,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
       const { error } = await db().from("articles").update({ category_id: b.category_id ?? null, category_name: b.category_name ?? null }).eq("id", id);
       if (error) throw new Error(/category/i.test(error.message) ? "Categories need a one-time database update. Run supabase/migrations/0003_article_category.sql in the Supabase SQL Editor." : error.message);
     }
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, publish_date: patch.publish_date ?? null });
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 400 });
   }

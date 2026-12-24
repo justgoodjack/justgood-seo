@@ -1,3 +1,5 @@
+import type { Material } from "./material";
+
 export interface Site {
   id: string;
   name: string;
@@ -15,6 +17,7 @@ export interface Site {
   gsc_property: string | null;
   seo_plugin: "none" | "yoast" | "rankmath";
   default_category_id: number | null;
+  publish_days?: number[];
   columns?: { name: string; clusters: string[] }[];
   title_suffix?: string;
   author_facts?: string[];
@@ -33,6 +36,7 @@ export interface Keyword {
   priority: number;
   status: "new" | "scheduled" | "drafted" | "published" | "skipped";
   scheduled_date: string | null;
+  material?: Material | null;
 }
 
 export interface Article {
@@ -57,5 +61,6 @@ export interface Article {
   seo_meta_status?: "saved" | "failed" | "unknown" | null;
   sources: { uri: string; title: string }[];
   notes: string | null;
+  material?: Material | null;
   created_at: string;
 }
